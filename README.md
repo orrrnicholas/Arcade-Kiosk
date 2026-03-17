@@ -1,6 +1,15 @@
 # Video Poker Arcade Kiosk
 
-A modular Python framework for a video poker arcade kiosk running on Raspberry Pi with touchscreen and arcade buttons. Fully testable on PC with keyboard and mouse simulation mode.
+[![CI](https://github.com/orrrnicholas/Arcade-Kiosk/actions/workflows/ci.yml/badge.svg)](https://github.com/orrrnicholas/Arcade-Kiosk/actions/workflows/ci.yml)
+[![Release](https://github.com/orrrnicholas/Arcade-Kiosk/actions/workflows/release.yml/badge.svg)](https://github.com/orrrnicholas/Arcade-Kiosk/actions/workflows/release.yml)
+
+A modular Python video poker arcade kiosk for Raspberry Pi touchscreen and arcade-button cabinets, with full PC simulation support for development and testing.
+
+## Repository
+
+- **GitHub:** https://github.com/orrrnicholas/Arcade-Kiosk
+- **CI:** Runs `pytest` on pushes and pull requests
+- **Release Packaging:** Builds a zip artifact on version tags and manual dispatch
 
 ## Features
 
@@ -274,11 +283,11 @@ These features are marked with TODO comments in the code:
 
 ## Additional Documentation
 
-- [OPERATOR_GUIDE.md](OPERATOR_GUIDE.md) - Startup/shutdown and operational troubleshooting
-- [PLAYER_GUIDE.md](PLAYER_GUIDE.md) - Gameplay walkthrough and strategy tips
-- [TECHNICAL_DOCS.md](TECHNICAL_DOCS.md) - Architecture and extension points
-- [CUSTOMIZATION.md](CUSTOMIZATION.md) - Theming, audio, and gameplay customization
-- [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md) - Final QA and release gate checklist
+- [docs/PLAYER_GUIDE.md](docs/PLAYER_GUIDE.md) - Gameplay walkthrough and strategy tips
+- [docs/TECHNICAL_DOCS.md](docs/TECHNICAL_DOCS.md) - Architecture and extension points
+- [docs/CUSTOMIZATION.md](docs/CUSTOMIZATION.md) - Theming, audio, and gameplay customization
+- [docs/QUICKSTART.md](docs/QUICKSTART.md) - Fast local setup and launch path
+- [docs/RASPBERRY_PI_DEPLOYMENT.md](docs/RASPBERRY_PI_DEPLOYMENT.md) - Raspberry Pi deployment and kiosk setup
 
 ## Game Rules
 

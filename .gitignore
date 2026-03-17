@@ -4,6 +4,14 @@ __pycache__/
 *$py.class
 *.so
 .Python
+.coverage
+.coverage.*
+.hypothesis/
+.mypy_cache/
+.nox/
+.ruff_cache/
+.tox/
+htmlcov/
 build/
 develop-eggs/
 dist/
@@ -46,6 +54,8 @@ Thumbs.db
 
 # Logs
 *.log
+pip-log.txt
+pip-delete-this-directory.txt
 
 # Game data (if you add save files later)
 save_data/
