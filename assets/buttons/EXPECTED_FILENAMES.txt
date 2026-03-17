@@ -1,0 +1,88 @@
+==============================================================================
+EXPECTED BUTTON IMAGE FILENAMES
+==============================================================================
+
+This file lists all button image filenames that the arcade kiosk menu system
+will attempt to load. Each button can have multiple states:
+  - Normal state (no suffix)
+  - Hover state (_hover suffix)
+  - Disabled state (_disabled suffix)
+
+Files should be PNG format with alpha transparency.
+
+==============================================================================
+SIDEBAR BUTTONS (assets/buttons/sidebar/)
+Dimensions: 166x70 pixels (recommended)
+==============================================================================
+
+single_play.png
+single_play_hover.png
+single_play_disabled.png
+
+triple_play.png
+triple_play_hover.png
+triple_play_disabled.png
+
+five_play.png
+five_play_hover.png
+five_play_disabled.png
+
+ten_play.png
+ten_play_hover.png
+ten_play_disabled.png
+
+==============================================================================
+GRID TILES - POKER GAMES (assets/buttons/grid/)
+Dimensions: 166x100 pixels (recommended)
+==============================================================================
+
+jacks_or_better.png
+jacks_or_better_hover.png
+jacks_or_better_disabled.png
+
+double_double_bonus.png
+double_double_bonus_hover.png
+double_double_bonus_disabled.png
+
+deuces_wild.png
+deuces_wild_hover.png
+deuces_wild_disabled.png
+
+joker_poker.png
+joker_poker_hover.png
+joker_poker_disabled.png
+
+double_bonus.png
+double_bonus_hover.png
+double_bonus_disabled.png
+
+bonus_poker.png
+bonus_poker_hover.png
+bonus_poker_disabled.png
+
+==============================================================================
+BOTTOM BAR BUTTONS (assets/buttons/bottom/)
+Dimensions: 140x60 pixels
+==============================================================================
+
+back.png
+back_hover.png
+
+cashout.png
+cashout_hover.png
+cashout_disabled.png
+
+==============================================================================
+TOTAL FILE COUNT
+==============================================================================
+
+Sidebar Buttons:    12 files (4 buttons × 3 states)
+Grid Tiles:         18 files (6 items × 3 states)
+Bottom Buttons:      5 files
+--------------
+TOTAL:             35 files
+
+Note: All files are optional. Missing files will fall back to programmatic
+      drawing with the default yellow arcade button style.
+
+==============================================================================

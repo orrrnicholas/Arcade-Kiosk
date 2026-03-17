@@ -1,0 +1,48 @@
+# Phase 1 Pinball bonus art files
+# All files are optional. Renderer falls back to procedural drawing if missing.
+
+# Full board layers (scaled to board rectangle)
+playfield_base.png
+playfield_overlay.png
+
+# Status panel texture (scaled to panel rectangle)
+ui_panel_metal.png
+
+# Pocket art
+# Generic fallback sprites
+pocket_off.png
+pocket_lit.png
+
+# Optional pocket-specific sprites (override generic sprites)
+pocket_C5_off.png
+pocket_C5_lit.png
+pocket_C10_off.png
+pocket_C10_lit.png
+pocket_C15_off.png
+pocket_C15_lit.png
+pocket_C25_off.png
+pocket_C25_lit.png
+pocket_C40_off.png
+pocket_C40_lit.png
+pocket_C60_off.png
+pocket_C60_lit.png
+pocket_C80_off.png
+pocket_C80_lit.png
+pocket_C100_off.png
+pocket_C100_lit.png
+pocket_B25_off.png
+pocket_B25_lit.png
+pocket_B50_off.png
+pocket_B50_lit.png
+pocket_B100_off.png
+pocket_B100_lit.png
+pocket_B500_off.png
+pocket_B500_lit.png
+pocket_B1000_off.png
+pocket_B1000_lit.png
+
+# Plunger/ball pieces
+spring.png
+plunger_handle.png
+ball.png
+ball_specular.png

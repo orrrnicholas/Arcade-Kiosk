@@ -1,0 +1,44 @@
+{
+  "first_win": {
+    "id": "first_win",
+    "title": "First Win",
+    "description": "Win at least one hand in a session.",
+    "unlocked": true,
+    "unlocked_at": "2026-03-01T21:24:30.473170"
+  },
+  "hot_streak": {
+    "id": "hot_streak",
+    "title": "Hot Streak",
+    "description": "Reach a 3-hand winning streak.",
+    "unlocked": true,
+    "unlocked_at": "2026-03-03T13:11:47.453017"
+  },
+  "profitable_session": {
+    "id": "profitable_session",
+    "title": "In The Black",
+    "description": "Finish a session with net profit.",
+    "unlocked": true,
+    "unlocked_at": "2026-03-03T11:30:18.362617"
+  },
+  "high_roller": {
+    "id": "high_roller",
+    "title": "High Roller",
+    "description": "Wager at least 500 credits in one session.",
+    "unlocked": false,
+    "unlocked_at": null
+  },
+  "royal_flush": {
+    "id": "royal_flush",
+    "title": "Royalty",
+    "description": "Hit a Royal Flush.",
+    "unlocked": false,
+    "unlocked_at": null
+  },
+  "marathon": {
+    "id": "marathon",
+    "title": "Marathon",
+    "description": "Play at least 100 hands in one session.",
+    "unlocked": false,
+    "unlocked_at": null
+  }
+}

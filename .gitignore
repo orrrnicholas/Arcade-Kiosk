@@ -1,0 +1,60 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environment
+venv/
+ENV/
+env/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+*.bak
+
+# Assets (uncomment if you don't want to commit large binary files)
+# assets/sounds/*.wav
+# assets/sounds/*.ogg
+# assets/cards/*.png
+# assets/cards/*.jpg
+
+# Logs
+*.log
+
+# Game data (if you add save files later)
+save_data/
+player_data/
+
+# Temporary files
+*.tmp
+.cache/
+.pytest_cache/
+
+# Release artifacts
+release/

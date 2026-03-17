@@ -1,0 +1,2 @@
+Drop variant-specific PNG card faces in this folder using names from ../../EXPECTED_FILENAMES.txt
+Deuces Wild 2-card banner overrides are also supported here.
