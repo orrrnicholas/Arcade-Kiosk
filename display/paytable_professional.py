@@ -181,8 +181,9 @@ class ProfessionalPaytableRenderer:
         self.screen.blit(hand_header, (self.margin_sides + 10, header_y + 6))
         
         # Bet column headers
-        col_width = (self.width - 2 * self.margin_sides - 200) // 5
-        for bet in range(1, 6):
+        num_cols = max((len(payouts) for _, payouts in hands), default=1)
+        col_width = (self.width - 2 * self.margin_sides - 200) // num_cols
+        for bet in range(1, num_cols + 1):
             bet_x = 200 + self.margin_sides + (bet - 1) * col_width
             bet_text = pygame.font.Font(None, 20).render(f"{bet}", True, self.colors['text_gold'])
             bet_rect = bet_text.get_rect(centerx=bet_x + col_width // 2)
@@ -203,7 +204,7 @@ class ProfessionalPaytableRenderer:
             self.screen.blit(hand_text, (self.margin_sides + 10, row_y + 4))
             
             # Payout values (smaller)
-            for bet_idx, payout in enumerate(payouts[:5]):
+            for bet_idx, payout in enumerate(payouts[:num_cols]):
                 pay_x = 200 + self.margin_sides + (bet_idx * col_width)
                 payout_text = small_font.render(str(int(payout)), True, color)
                 payout_rect = payout_text.get_rect(centerx=pay_x + col_width // 2)
@@ -364,9 +365,10 @@ class ProfessionalPaytableRenderer:
         hand_header = self.font_header.render("HAND", True, self.colors['text_gold'])
         self.screen.blit(hand_header, (self.margin_sides + 10, header_y + 6))
         
-        # Bet column headers (1-5 coins)
-        col_width = (self.width - 2 * self.margin_sides - 250) // 5
-        for bet in range(1, 6):
+        # Bet column headers (dynamic: supports 5-coin and Super Triple Play 6-coin layouts)
+        num_cols = max((len(payouts) for _, payouts in hands), default=1)
+        col_width = (self.width - 2 * self.margin_sides - 250) // num_cols
+        for bet in range(1, num_cols + 1):
             bet_x = 250 + self.margin_sides + (bet - 1) * col_width
             bet_text = self.font_header.render(f"{bet}", True, self.colors['text_gold'])
             bet_rect = bet_text.get_rect(centerx=bet_x + col_width // 2)
@@ -391,7 +393,7 @@ class ProfessionalPaytableRenderer:
             self.screen.blit(hand_text, (self.margin_sides + 10, row_y + 10))
             
             # Payout values
-            for bet_idx, payout in enumerate(payouts[:5]):
+            for bet_idx, payout in enumerate(payouts[:num_cols]):
                 pay_x = 250 + self.margin_sides + (bet_idx * col_width)
                 payout_text = self.font_payout.render(str(int(payout)), True, color)
                 payout_rect = payout_text.get_rect(centerx=pay_x + col_width // 2)

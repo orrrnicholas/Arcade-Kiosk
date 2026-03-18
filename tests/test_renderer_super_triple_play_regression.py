@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pygame
 
 from display.arcade_renderer import ArcadeRenderer
+from display.paytable_professional import ProfessionalPaytableRenderer
 
 
 def _init_pygame_for_tests():
@@ -84,3 +85,23 @@ def test_render_single_hand_accepts_boosted_overlay_triplet():
 
     # Regression assertion: this path had the same unpacking bug.
     renderer._render_single_hand_cards(game, 40, 80, 1200, 560)
+
+
+def test_professional_paytable_renders_six_bet_columns_for_super_triple_play():
+    """PAYS renderer should accept 6-column payout rows used by Super Triple Play."""
+    _init_pygame_for_tests()
+    screen = pygame.display.set_mode((1280, 720))
+
+    renderer = ProfessionalPaytableRenderer(screen)
+    hands = [
+        ("Royal Flush", [0, 0, 0, 0, 0, 4000]),
+        ("Straight Flush", [0, 0, 0, 0, 0, 300]),
+        ("Four of a Kind", [0, 0, 0, 0, 0, 500]),
+    ]
+
+    # Regression assertion: 6th-column values should render without truncation-related errors.
+    renderer.render_poker_paytable(
+        game_name="VIDEO POKER",
+        variant="SUPER TRIPLE PLAY - JACKS OR BETTER",
+        hands=hands,
+    )
