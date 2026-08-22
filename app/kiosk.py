@@ -12,7 +12,7 @@ import pygame
 
 import config
 from app import input_handlers, session_manager
-from app.dialogs import render_confirmation_dialog
+from app.dialogs import render_atm_dialog, render_confirmation_dialog
 from app.runtime import process_events, render_frame, update_game_state
 from audio.sound_manager import SoundManager, create_placeholder_soundfiles
 from display.advanced_features import AdvancedFeaturesViewer
@@ -56,6 +56,7 @@ class VideoPokerKiosk:
         
         # Game will be None until player selects from menu
         self.game: Optional[VideoPokerGame] = None
+        self.balance_cents = int(round(config.ATM_STARTING_BALANCE_DOLLARS * 100))
         
         # Initialize game renderers and keep a swappable active renderer pointer.
         self.arcade_renderer = ArcadeRenderer(self.screen)
@@ -97,7 +98,10 @@ class VideoPokerKiosk:
         )
         
         # Initialize input manager
-        self.input_manager = InputManager(simulation_mode=config.SIMULATION_MODE)
+        self.input_manager = InputManager(
+            simulation_mode=config.SIMULATION_MODE,
+            joystick_button_mappings=config.USB_CONTROLLER_BUTTON_MAPPINGS,
+        )
 
         # Initialize LED backlight manager
         self.led_manager = LedManager(
@@ -111,6 +115,7 @@ class VideoPokerKiosk:
         
         # Game control flags
         self.running = True
+        self.next_application: Optional[str] = None
         self.in_menu = True  # Start in menu
         self.paused = False
         self.speed_levels = config.SPEED_LEVELS  # Use simplified levels from config
@@ -120,13 +125,16 @@ class VideoPokerKiosk:
         self.pending_confirmation: Optional[Dict[str, Any]] = None
         self.dialog_yes_rect: Optional[pygame.Rect] = None
         self.dialog_no_rect: Optional[pygame.Rect] = None
+        self.atm_dialog_rects: Dict[str, Any] = {}
+        self.dialog_pointer_active = False
         self.session_archived = False
         
         # Show keyboard controls if in simulation mode
         if config.SIMULATION_MODE:
             print("\nKEYBOARD CONTROLS:")
             print("  Click on menu items to select")
-            print("  ESC: Quit from menu / Return to menu from game")
+            print("  ESC: Switch to RetroPie from menu / Open service controls from game")
+            print("  C: Open ATM from menu")
             print("  I: Insert ticket (cash in)")
             print("  F: Trigger bonus Four of a Kind (poker debug/demo)")
             print("  S: Advanced stats / history (from menu only)")
@@ -184,6 +192,21 @@ class VideoPokerKiosk:
         """
         if not self.pending_confirmation:
             return
+
+        if self.pending_confirmation.get("action") == "atm":
+            data = self.pending_confirmation["data"]
+            if action == "nav_up":
+                data["operation"] = "deposit"
+            elif action == "nav_down":
+                data["operation"] = "withdraw"
+            elif action == "nav_left":
+                data["amount_index"] = max(0, data["amount_index"] - 1)
+            elif action == "nav_right":
+                data["amount_index"] = min(
+                    len(data["amount_options_cents"]) - 1,
+                    data["amount_index"] + 1,
+                )
+            return
         
         # Initialize focused button if not set
         if 'focused_button' not in self.pending_confirmation:
@@ -215,6 +238,13 @@ class VideoPokerKiosk:
 
     def _render_confirmation_dialog(self):
         """Render confirmation dialog overlay."""
+        if self.pending_confirmation and self.pending_confirmation.get("action") == "atm":
+            self.atm_dialog_rects = render_atm_dialog(self.screen, self.pending_confirmation)
+            self.dialog_yes_rect = None
+            self.dialog_no_rect = None
+            return
+
+        self.atm_dialog_rects = {}
         yes_rect, no_rect = render_confirmation_dialog(self.screen, self.pending_confirmation)
         self.dialog_yes_rect = yes_rect
         self.dialog_no_rect = no_rect
@@ -234,6 +264,7 @@ class VideoPokerKiosk:
 
             if self.pending_confirmation:
                 self._render_confirmation_dialog()
+                pygame.display.flip()
 
             self.clock.tick(config.FPS)
 

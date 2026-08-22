@@ -98,6 +98,20 @@ KEY_MAPPINGS = {
     'CASHOUT': 'c'
 }
 
+# USB arcade encoder button numbers as reported by pygame (zero-based).
+USB_CONTROLLER_BUTTON_MAPPINGS = {
+    0: 'HOLD_1',
+    1: 'HOLD_2',
+    2: 'HOLD_3',
+    3: 'HOLD_4',
+    4: 'HOLD_5',
+    5: 'BET_ONE',
+    6: 'MAX_BET',
+    7: 'SELECT',
+    8: 'CASHOUT',
+    9: 'BACK',
+}
+
 # GPIO pin mappings for Raspberry Pi (when not in simulation mode)
 # These pins correspond to the physical buttons on your arcade cabinet
 # 
@@ -181,6 +195,8 @@ GPIO_DEBOUNCE_TIME = 300  # Standard debounce: 300ms
 # GAME SETTINGS
 # ============================================================================
 INITIAL_DOLLARS = 100  # Starting dollar amount (credits calculated based on denomination)
+ATM_STARTING_BALANCE_DOLLARS = 0
+ATM_AMOUNT_OPTIONS_DOLLARS = (5, 10, 20, 50, 100)
 MIN_BET = 1
 MAX_BET = 5
 

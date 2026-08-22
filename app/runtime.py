@@ -96,9 +96,21 @@ def _handle_joystick_event(kiosk, event) -> None:
     if _skip_slot_countup_on_input(kiosk):
         return
 
-    # For now, route joystick events to the input manager
-    # The input manager will handle them internally
-    kiosk.input_manager.process_event(event)
+    action = kiosk.input_manager.process_event(event)
+    if action is None or event.type in [pygame.JOYBUTTONUP]:
+        return
+
+    contextual_keys = {
+        'nav_up': pygame.K_UP,
+        'nav_down': pygame.K_DOWN,
+        'nav_left': pygame.K_LEFT,
+        'nav_right': pygame.K_RIGHT,
+        'select': pygame.K_RETURN,
+        'back': pygame.K_ESCAPE,
+    }
+    key = contextual_keys.get(action.value)
+    if key is not None:
+        _handle_keydown(kiosk, pygame.event.Event(pygame.KEYDOWN, key=key))
 
 
 def _skip_slot_countup_on_input(kiosk) -> bool:
@@ -142,7 +154,8 @@ def _handle_keydown(kiosk, event) -> None:
 
         # Priority 3: Handle menu exit
         if kiosk.in_menu:
-            kiosk.running = False
+            from app import input_handlers
+            input_handlers.open_retropie_dialog(kiosk)
         else:
             if kiosk.renderer.view_mode != "GAME":
                 # Clear EV cache when exiting EV view
@@ -164,6 +177,10 @@ def _handle_keydown(kiosk, event) -> None:
             kiosk.sound_manager.play_button_click()
             return
         elif action == 'select':
+            if kiosk.pending_confirmation.get("action") == "atm":
+                from app import input_handlers
+                input_handlers.confirm_atm_transaction(kiosk)
+                return
             result = kiosk.handle_dialog_selection()
             if result is True:
                 from app import input_handlers
@@ -179,6 +196,12 @@ def _handle_keydown(kiosk, event) -> None:
         kiosk.sound_manager.play_button_click()
         return
     
+    # Open the menu ATM with the cabinet CASHOUT key.
+    if kiosk.in_menu and action == 'cashout':
+        from app import input_handlers
+        input_handlers.open_atm_dialog(kiosk)
+        return
+
     # Handle menu selection (SELECT button in menu)
     if kiosk.in_menu and action == 'select':
         # Provide immediate feedback when focused item is disabled.
@@ -405,6 +428,7 @@ def update_game_state(kiosk, delta_time: float) -> None:
 def render_frame(kiosk) -> None:
     """Render one frame of either menu or game UI."""
     if kiosk.in_menu:
+        kiosk.menu_renderer.set_balance(kiosk.balance_cents)
         stats_available = bool(kiosk.advanced_features_viewer and config.ENABLE_ADVANCED_FEATURES)
         kiosk.menu_renderer.set_control_availability(
             has_active_game=bool(kiosk.game),
@@ -413,10 +437,13 @@ def render_frame(kiosk) -> None:
         if kiosk.game:
             kiosk.menu_renderer.set_credits(kiosk.game.credits, kiosk.game.denomination)
         else:
-            # Show initial credits based on INITIAL_DOLLARS and current denomination
-            initial_credits = int(config.INITIAL_DOLLARS / kiosk.menu_renderer.current_denomination)
-            kiosk.menu_renderer.set_credits(initial_credits, kiosk.menu_renderer.current_denomination)
-        kiosk.menu_renderer.render(pygame.mouse.get_pos())
+            denomination = kiosk.menu_renderer.current_denomination
+            denomination_cents = int(round(denomination * 100))
+            kiosk.menu_renderer.set_credits(kiosk.balance_cents // denomination_cents, denomination)
+        kiosk.menu_renderer.render(
+            pygame.mouse.get_pos(),
+            present=not bool(kiosk.pending_confirmation),
+        )
         return
 
     # If advanced features viewer is visible, render just that

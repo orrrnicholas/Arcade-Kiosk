@@ -42,6 +42,18 @@ def start_game_from_menu(kiosk: VideoPokerKiosk, selection: Dict) -> None:
         kiosk: Kiosk application instance
         selection: Dictionary with variant, hands, denomination, and optional ultimate_x flag
     """
+    denomination = selection["denomination"]
+    if selection.get("variant") == "Black Stallion":
+        denomination = 0.01
+    denomination_cents = int(round(denomination * 100))
+    starting_credits = kiosk.balance_cents // denomination_cents
+    if starting_credits <= 0:
+        kiosk.sound_manager.play_error()
+        print("Insufficient ATM balance. Deposit money before starting a game.")
+        return
+
+    game_dollars = starting_credits * denomination_cents / 100
+
     print("\n" + "=" * 50)
     print("Starting new game:")
     print(f"  Game Type: {selection.get('game_type', 'POKER')}")
@@ -59,12 +71,12 @@ def start_game_from_menu(kiosk: VideoPokerKiosk, selection: Dict) -> None:
         # Create appropriate slot machine based on variant
         if variant == "Black Stallion":
             kiosk.game = BlackStallionSlot(
-                initial_dollars=config.INITIAL_DOLLARS,
+                initial_dollars=game_dollars,
                 denomination=selection.get("denomination", 0.01),
             )
         else:  # Default to Pinball
             kiosk.game = SlotMachineGame(
-                initial_dollars=config.INITIAL_DOLLARS,
+                initial_dollars=game_dollars,
                 denomination=selection["denomination"],
             )
         
@@ -78,7 +90,7 @@ def start_game_from_menu(kiosk: VideoPokerKiosk, selection: Dict) -> None:
         kiosk.game = VideoPokerGame(
             variant=selection["variant"],
             num_hands=selection.get("hands", 1),
-            initial_dollars=config.INITIAL_DOLLARS,
+            initial_dollars=game_dollars,
             denomination=selection["denomination"],
             ultimate_x=ultimate_x_enabled,
             super_triple_play=super_triple_play_enabled,
@@ -88,6 +100,8 @@ def start_game_from_menu(kiosk: VideoPokerKiosk, selection: Dict) -> None:
         # Configure strategy advisor based on settings
         kiosk.game.set_strategy_advisor_enabled(config.STRATEGY_ADVISOR_ENABLED)
         kiosk.game.set_strategy_advisor_warn_mode(config.STRATEGY_ADVISOR_WARN_MODE)
+
+    kiosk.balance_cents -= starting_credits * denomination_cents
 
     print("=" * 50 + "\n")
 
@@ -107,7 +121,9 @@ def return_to_menu(kiosk: VideoPokerKiosk) -> None:
     kiosk.sound_manager.play_button_click()
 
     if kiosk.game and kiosk.game.credits > 0:
-        cash_value = kiosk.game.credits * kiosk.game.denomination
+        cash_value_cents = kiosk.game.credits * int(round(kiosk.game.denomination * 100))
+        cash_value = cash_value_cents / 100
+        kiosk.balance_cents += cash_value_cents
         print(f"\nCashing out: {kiosk.game.credits} credits (${cash_value:.2f})")
 
     archive_session(kiosk)

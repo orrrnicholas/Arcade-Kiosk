@@ -141,11 +141,13 @@ class MenuRenderer:
         # Credits and denomination tracking
         self.current_credits: int = 0
         self.current_denomination: float = 0.25
+        self.current_balance_cents: int = 0
         self.show_credits_as_dollars: bool = False  # Toggle between credits and dollars
         self.credits_rect: Optional[pygame.Rect] = None  # For credits display clicks
         
         # Control bar button rects
-        self.cashout_button_rect: Optional[pygame.Rect] = None
+        self.atm_button_rect: Optional[pygame.Rect] = None
+        self.retropie_button_rect: Optional[pygame.Rect] = None
         self.stats_button_rect: Optional[pygame.Rect] = None
         self.menu_back_button_rect: Optional[pygame.Rect] = None
         self.has_active_game: bool = False
@@ -603,6 +605,10 @@ class MenuRenderer:
         self.current_credits = credits
         self.current_denomination = denomination
 
+    def set_balance(self, balance_cents: int) -> None:
+        """Update the cash balance shown on the main menu."""
+        self.current_balance_cents = max(0, int(balance_cents))
+
     def set_control_availability(self, has_active_game: bool, stats_available: bool) -> None:
         """Update bottom-bar control availability from runtime context."""
         self.has_active_game = bool(has_active_game)
@@ -840,7 +846,7 @@ class MenuRenderer:
         
         return focus_rects
 
-    def render(self, mouse_pos: Optional[Tuple[int, int]] = None):
+    def render(self, mouse_pos: Optional[Tuple[int, int]] = None, present: bool = True):
         """
         Render the menu based on current level
 
@@ -858,7 +864,8 @@ class MenuRenderer:
         self._render_bottom_bar(mouse_pos)
         self._render_credits_display()
 
-        pygame.display.flip()
+        if present:
+            pygame.display.flip()
     
     def _render_header(self):
         """Render header with title and context"""
@@ -1432,48 +1439,43 @@ class MenuRenderer:
         button_height = 60
         button_spacing = 15
         
-        # 1. Cashout button (left side)
-        cashout_x = bar_x + 20
-        cashout_y = bar_y + (bar_height - button_height) // 2
-        cashout_rect = pygame.Rect(cashout_x, cashout_y, button_width, button_height)
-        self.cashout_button_rect = cashout_rect
-        
-        cashout_available = self._is_cashout_available()
-        cashout_hovered = mouse_pos and cashout_rect.collidepoint(mouse_pos) and cashout_available
-        
-        # Try to draw with custom image first
-        cashout_disabled = not cashout_available
-        image_drawn = self._draw_button_with_image(cashout_rect, 'bottom', 'cashout',
-                                                   hovered=cashout_hovered, disabled=cashout_disabled)
+        # 1. ATM button (left side)
+        atm_x = bar_x + 20
+        atm_y = bar_y + (bar_height - button_height) // 2
+        atm_rect = pygame.Rect(atm_x, atm_y, button_width, button_height)
+        self.atm_button_rect = atm_rect
+
+        atm_hovered = bool(mouse_pos and atm_rect.collidepoint(mouse_pos))
+        image_drawn = self._draw_button_with_image(atm_rect, 'bottom', 'atm', hovered=atm_hovered)
         
         if not image_drawn:
-            # Fallback: Cashout button appearance (disabled when no credits)
-            if cashout_available:
-                # Red arcade button style
-                pygame.draw.rect(self.screen, (220, 20, 20), cashout_rect, border_radius=4)
-                
-                # 3D highlight effect
-                highlight_rect = pygame.Rect(cashout_x + 2, cashout_y + 2, button_width - 4, 3)
-                pygame.draw.rect(self.screen, (255, 100, 100), highlight_rect)
-                
-                # 3D shadow effect
-                shadow_rect = pygame.Rect(cashout_x + 2, cashout_y + button_height - 5, button_width - 4, 3)
-                pygame.draw.rect(self.screen, (150, 10, 10), shadow_rect)
-                
-                # Border
-                border_width = 3 if cashout_hovered else 2
-                pygame.draw.rect(self.screen, (0, 0, 0), cashout_rect, width=border_width, border_radius=4)
-                
-                text_color = (255, 255, 255)
-            else:
-                # Disabled appearance (gray)
-                pygame.draw.rect(self.screen, (80, 80, 80), cashout_rect, border_radius=4)
-                pygame.draw.rect(self.screen, (100, 100, 100), cashout_rect, width=2, border_radius=4)
-                text_color = (120, 120, 120)
-            
-            cashout_text = self.font_medium.render("CASHOUT", True, text_color)
-            cashout_text_rect = cashout_text.get_rect(center=cashout_rect.center)
-            self.screen.blit(cashout_text, cashout_text_rect)
+            pygame.draw.rect(self.screen, (20, 150, 90), atm_rect, border_radius=4)
+            pygame.draw.rect(self.screen, (100, 255, 180), atm_rect, width=3 if atm_hovered else 2, border_radius=4)
+            atm_text = self.font_medium.render("ATM", True, self.colors.TEXT_WHITE)
+            self.screen.blit(atm_text, atm_text.get_rect(center=atm_rect.center))
+
+        retropie_x = atm_rect.right + button_spacing
+        retropie_rect = pygame.Rect(retropie_x, atm_y, button_width, button_height)
+        self.retropie_button_rect = retropie_rect
+        retropie_hovered = bool(mouse_pos and retropie_rect.collidepoint(mouse_pos))
+        image_drawn = self._draw_button_with_image(
+            retropie_rect,
+            'bottom',
+            'retropie',
+            hovered=retropie_hovered,
+        )
+
+        if not image_drawn:
+            pygame.draw.rect(self.screen, (185, 45, 45), retropie_rect, border_radius=4)
+            pygame.draw.rect(
+                self.screen,
+                (255, 180, 90),
+                retropie_rect,
+                width=3 if retropie_hovered else 2,
+                border_radius=4,
+            )
+            retropie_text = self.font_small.render("RETROPIE", True, self.colors.TEXT_WHITE)
+            self.screen.blit(retropie_text, retropie_text.get_rect(center=retropie_rect.center))
         
         # 2. Denomination coins (centered)
         coin_size = 85
@@ -1616,23 +1618,14 @@ class MenuRenderer:
             self.screen.blit(back_text, back_text_rect)
     
     def _render_credits_display(self):
-        """Render credits in lower right corner (matching in-game style with toggle)"""
+        """Render the denomination-independent cash balance on the main menu."""
         # Position above the bottom bar, with extra lift so it clears the stage border.
         bar_height = 140
         info_y = self.height - bar_height - 104
         side_padding = 24
         
-        # Calculate dollar amount
-        dollar_amount = self.current_credits * self.current_denomination
-        
-        # Toggle between credits and dollar display
-        if self.show_credits_as_dollars:
-            credit_value_text = f"${dollar_amount:.2f}"
-        else:
-            credit_value_text = f"{self.current_credits}"
-        
-        # Use shared rendering method with right alignment (same as in-game)
-        self.credits_rect = render_credits_win_display(self.screen, "CREDITS", credit_value_text,
+        balance_text = f"${self.current_balance_cents / 100:.2f}"
+        self.credits_rect = render_credits_win_display(self.screen, "BALANCE", balance_text,
                                                        self.width - side_padding, info_y, right_align=True)
     
     def handle_click(self, pos: Tuple[int, int]) -> Optional[Dict]:
@@ -1652,12 +1645,12 @@ class MenuRenderer:
                 self.show_credits_as_dollars = not self.show_credits_as_dollars
                 return None
         
-        # Check control bar buttons (cashout, stats, and back)
-        if hasattr(self, 'cashout_button_rect') and self.cashout_button_rect:
-            if self.cashout_button_rect.collidepoint(pos):
-                if self._is_cashout_available():
-                    return {'action': 'cashout'}
-                return {'action': 'disabled'}
+        # Check control bar buttons (ATM, RetroPie, stats, and back)
+        if self.atm_button_rect and self.atm_button_rect.collidepoint(pos):
+            return {'action': 'atm'}
+
+        if self.retropie_button_rect and self.retropie_button_rect.collidepoint(pos):
+            return {'action': 'launch_retropie'}
         
         if hasattr(self, 'stats_button_rect') and self.stats_button_rect:
             if self.stats_button_rect.collidepoint(pos):

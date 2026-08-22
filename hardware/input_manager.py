@@ -49,7 +49,11 @@ class InputManager:
     - Physical arcade buttons (via USB encoder or GPIO)
     """
     
-    def __init__(self, simulation_mode: bool = True):
+    def __init__(
+        self,
+        simulation_mode: bool = True,
+        joystick_button_mappings: Optional[Dict[int, str]] = None,
+    ):
         """
         Initialize input manager
         
@@ -104,12 +108,22 @@ class InputManager:
         self.joystick = None
         self.joystick_deadzone = 0.5  # Deadzone for analog stick
         self.last_hat_state = (0, 0)  # Track previous hat/dpad state
+        default_button_mappings = {
+            0: 'HOLD_1',
+            1: 'HOLD_2',
+            2: 'HOLD_3',
+            3: 'HOLD_4',
+            4: 'HOLD_5',
+            5: 'BET_ONE',
+            6: 'MAX_BET',
+            7: 'SELECT',
+            8: 'CASHOUT',
+            9: 'BACK',
+        }
+        configured_mappings = joystick_button_mappings or default_button_mappings
         self.joystick_button_actions = {
-            0: InputAction.SELECT,
-            1: InputAction.BACK,
-            3: InputAction.BET_ONE,
-            4: InputAction.MAX_BET,
-            9: InputAction.CASHOUT,
+            button: InputAction[action_name]
+            for button, action_name in configured_mappings.items()
         }
         
         if pygame.joystick.get_count() > 0:
@@ -174,15 +188,15 @@ class InputManager:
         
         elif event.type == pygame.JOYHATMOTION:
             # D-pad or hat input (directional pad on joystick)
-            self._handle_dpad(event)
+            action = self._handle_dpad(event)
         
         elif event.type == pygame.JOYAXISMOTION:
             # Analog stick input
-            self._handle_analog_stick(event)
+            action = self._handle_analog_stick(event)
         
         elif event.type == pygame.JOYBUTTONDOWN:
             # Joystick button input
-            self._handle_joystick_button(event)
+            action = self._handle_joystick_button(event)
 
         elif event.type == pygame.JOYBUTTONUP:
             self._release_joystick_button(event.button)
@@ -219,7 +233,7 @@ class InputManager:
         for action in actions:
             self._release_action(action)
     
-    def _handle_dpad(self, event: pygame.event.Event):
+    def _handle_dpad(self, event: pygame.event.Event) -> Optional[InputAction]:
         """Handle D-pad / hat input from joystick."""
         hat_x, hat_y = event.value
 
@@ -232,34 +246,42 @@ class InputManager:
         
         # Only trigger if state changed
         if event.value == self.last_hat_state:
-            return
+            return None
         
         self.last_hat_state = event.value
+        action = None
         
         if hat_y > 0:  # Up
-            self._trigger_action(InputAction.NAV_UP)
+            action = InputAction.NAV_UP
         elif hat_y < 0:  # Down
-            self._trigger_action(InputAction.NAV_DOWN)
+            action = InputAction.NAV_DOWN
         
         if hat_x < 0:  # Left
-            self._trigger_action(InputAction.NAV_LEFT)
+            action = InputAction.NAV_LEFT
         elif hat_x > 0:  # Right
-            self._trigger_action(InputAction.NAV_RIGHT)
+            action = InputAction.NAV_RIGHT
+
+        if action:
+            self._trigger_action(action)
+        return action
     
-    def _handle_analog_stick(self, event: pygame.event.Event):
+    def _handle_analog_stick(self, event: pygame.event.Event) -> Optional[InputAction]:
         """Handle analog stick input from joystick."""
         # Axis 0 = left stick X, Axis 1 = left stick Y
         # Axis 2 = right stick X, Axis 3 = right stick Y
         axis_actions: List[InputAction] = []
+        action = None
         
         if event.axis in [0, 2]:  # X axis (left or right stick)
             axis_actions = [InputAction.NAV_LEFT, InputAction.NAV_RIGHT]
             if event.value < -self.joystick_deadzone:
-                self._trigger_action(InputAction.NAV_LEFT)
+                action = InputAction.NAV_LEFT
+                self._trigger_action(action)
                 self.axis_active_actions.add(InputAction.NAV_LEFT)
                 self.axis_active_actions.discard(InputAction.NAV_RIGHT)
             elif event.value > self.joystick_deadzone:
-                self._trigger_action(InputAction.NAV_RIGHT)
+                action = InputAction.NAV_RIGHT
+                self._trigger_action(action)
                 self.axis_active_actions.add(InputAction.NAV_RIGHT)
                 self.axis_active_actions.discard(InputAction.NAV_LEFT)
             else:
@@ -269,11 +291,13 @@ class InputManager:
         elif event.axis in [1, 3]:  # Y axis (left or right stick)
             axis_actions = [InputAction.NAV_UP, InputAction.NAV_DOWN]
             if event.value < -self.joystick_deadzone:
-                self._trigger_action(InputAction.NAV_UP)
+                action = InputAction.NAV_UP
+                self._trigger_action(action)
                 self.axis_active_actions.add(InputAction.NAV_UP)
                 self.axis_active_actions.discard(InputAction.NAV_DOWN)
             elif event.value > self.joystick_deadzone:
-                self._trigger_action(InputAction.NAV_DOWN)
+                action = InputAction.NAV_DOWN
+                self._trigger_action(action)
                 self.axis_active_actions.add(InputAction.NAV_DOWN)
                 self.axis_active_actions.discard(InputAction.NAV_UP)
             else:
@@ -282,8 +306,10 @@ class InputManager:
 
         if axis_actions and abs(event.value) <= self.joystick_deadzone:
             self._release_actions(axis_actions)
+
+        return action
     
-    def _handle_joystick_button(self, event: pygame.event.Event):
+    def _handle_joystick_button(self, event: pygame.event.Event) -> Optional[InputAction]:
         """Handle joystick button input."""
         # Map common joystick buttons
         # Button mapping varies by controller, but typically:
@@ -293,6 +319,7 @@ class InputManager:
         action = self.joystick_button_actions.get(event.button)
         if action:
             self._trigger_action(action)
+        return action
 
     def _release_joystick_button(self, button: int):
         """Release a mapped joystick button action."""

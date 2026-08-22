@@ -254,6 +254,96 @@ def handle_cashout(kiosk: VideoPokerKiosk) -> None:
         print("No credits to cash out")
 
 
+def open_atm_dialog(kiosk: VideoPokerKiosk) -> None:
+    """Open the selectable deposit/withdraw dialog from the main menu."""
+    if not kiosk.in_menu:
+        return
+
+    amount_options_cents = [int(round(amount * 100)) for amount in config.ATM_AMOUNT_OPTIONS_DOLLARS]
+    default_index = amount_options_cents.index(2000) if 2000 in amount_options_cents else 0
+    kiosk.pending_confirmation = {
+        "action": "atm",
+        "data": {
+            "balance_cents": kiosk.balance_cents,
+            "operation": "deposit",
+            "amount_options_cents": amount_options_cents,
+            "amount_index": default_index,
+        },
+    }
+    kiosk.sound_manager.play_button_click()
+
+
+def open_retropie_dialog(kiosk: VideoPokerKiosk) -> None:
+    """Confirm leaving the kiosk main menu for RetroPie."""
+    if not kiosk.in_menu:
+        return
+
+    kiosk.pending_confirmation = {
+        "action": "launch_retropie",
+        "message": "Switch to RetroPie?",
+        "submessage": "Returns after RetroPie exits",
+        "yes_label": "RETROPIE",
+        "no_label": "CANCEL",
+        "data": {},
+        "focused_button": "no",
+    }
+    kiosk.sound_manager.play_button_click()
+
+
+def confirm_atm_transaction(kiosk: VideoPokerKiosk) -> None:
+    """Apply the selected ATM transaction and close the modal."""
+    if not kiosk.pending_confirmation or kiosk.pending_confirmation.get("action") != "atm":
+        return
+
+    data = kiosk.pending_confirmation["data"]
+    amount_cents = data["amount_options_cents"][data["amount_index"]]
+    operation = data["operation"]
+
+    if operation == "withdraw" and kiosk.balance_cents < amount_cents:
+        kiosk.sound_manager.play_error()
+        print("ATM withdrawal declined: insufficient balance\n")
+        return
+
+    if operation == "deposit":
+        kiosk.balance_cents += amount_cents
+    else:
+        kiosk.balance_cents -= amount_cents
+
+    kiosk.pending_confirmation = None
+    kiosk.atm_dialog_rects = {}
+    kiosk.sound_manager.play_button_click()
+    print(f"ATM {operation}: ${amount_cents / 100:.2f}")
+    print(f"New balance: ${kiosk.balance_cents / 100:.2f}\n")
+
+
+def handle_atm_dialog_click(kiosk: VideoPokerKiosk, pos: tuple) -> None:
+    """Handle pointer input for ATM operation, amount, and command controls."""
+    controls = kiosk.atm_dialog_rects
+    for operation, rect in controls.get("operations", {}).items():
+        if rect.collidepoint(pos):
+            kiosk.pending_confirmation["data"]["operation"] = operation
+            kiosk.sound_manager.play_button_click()
+            return
+
+    amounts = kiosk.pending_confirmation["data"]["amount_options_cents"]
+    for amount_cents, rect in controls.get("amounts", []):
+        if rect.collidepoint(pos):
+            kiosk.pending_confirmation["data"]["amount_index"] = amounts.index(amount_cents)
+            kiosk.sound_manager.play_button_click()
+            return
+
+    confirm_rect = controls.get("confirm")
+    if confirm_rect and confirm_rect.collidepoint(pos):
+        confirm_atm_transaction(kiosk)
+        return
+
+    cancel_rect = controls.get("cancel")
+    if cancel_rect and cancel_rect.collidepoint(pos):
+        kiosk.pending_confirmation = None
+        kiosk.atm_dialog_rects = {}
+        kiosk.sound_manager.play_button_click()
+
+
 def confirm_dialog_yes(kiosk: VideoPokerKiosk) -> None:
     """Handle left-side dialog confirmation."""
     if not kiosk.pending_confirmation:
@@ -282,8 +372,7 @@ def confirm_dialog_yes(kiosk: VideoPokerKiosk) -> None:
                 print("Ticket printing unavailable")
                 print(f"{'=' * 50}\n")
 
-            initial_credits = int(config.INITIAL_DOLLARS / kiosk.game.denomination)
-            kiosk.game.reset_game(initial_credits)
+            kiosk.game.reset_game(0)
             kiosk.session_archived = False
             print("Ready for next player\n")
     elif action == "idle_service":
@@ -291,6 +380,9 @@ def confirm_dialog_yes(kiosk: VideoPokerKiosk) -> None:
         from app import session_manager
         session_manager.return_to_menu(kiosk)
         return
+    elif action == "launch_retropie":
+        kiosk.next_application = "retropie"
+        kiosk.running = False
 
     kiosk.pending_confirmation = None
     kiosk.sound_manager.play_button_click()
@@ -302,6 +394,7 @@ def confirm_dialog_no(kiosk: VideoPokerKiosk) -> None:
         return
 
     action = kiosk.pending_confirmation["action"]
+    data = kiosk.pending_confirmation["data"]
     kiosk.pending_confirmation = None
 
     if action == "idle_service":
@@ -404,6 +497,9 @@ def handle_cash_in(kiosk: VideoPokerKiosk) -> None:
 def handle_mouse_click(kiosk: VideoPokerKiosk, pos: tuple) -> None:
     """Handle mouse click (for card holds and button clicks)."""
     if kiosk.pending_confirmation:
+        if kiosk.pending_confirmation.get("action") == "atm":
+            handle_atm_dialog_click(kiosk, pos)
+            return
         yes_rect = kiosk.dialog_yes_rect
         no_rect = kiosk.dialog_no_rect
         if yes_rect is not None and yes_rect.collidepoint(pos):
@@ -595,8 +691,10 @@ def _handle_menu_result(kiosk: VideoPokerKiosk, result) -> None:
     if not result:
         return
 
-    if result.get("action") == "cashout":
-        handle_cashout(kiosk)
+    if result.get("action") == "atm":
+        open_atm_dialog(kiosk)
+    elif result.get("action") == "launch_retropie":
+        open_retropie_dialog(kiosk)
     elif result.get("action") == "disabled":
         kiosk.sound_manager.play_error()
     elif result.get("action") == "show_stats":
@@ -647,6 +745,11 @@ def handle_menu_pointer_wheel(kiosk: VideoPokerKiosk, delta_y: int, pos: tuple) 
 
 def handle_pointer_down(kiosk: VideoPokerKiosk, pos: tuple) -> None:
     """Handle pointer/touch press based on current UI mode."""
+    if kiosk.pending_confirmation:
+        kiosk.dialog_pointer_active = True
+        handle_mouse_click(kiosk, pos)
+        return
+
     # Priority 1: Check if advanced features viewer is open and handle back button
     if kiosk.advanced_features_viewer and kiosk.advanced_features_viewer.visible:
         if kiosk.advanced_features_viewer.handle_click(pos):
@@ -691,6 +794,10 @@ def handle_pointer_move(kiosk: VideoPokerKiosk, pos: tuple) -> None:
 
 def handle_pointer_up(kiosk: VideoPokerKiosk, pos: tuple) -> None:
     """Handle pointer/touch release and resolve tap actions."""
+    if kiosk.dialog_pointer_active:
+        kiosk.dialog_pointer_active = False
+        return
+
     if kiosk.in_menu:
         handle_menu_pointer_up(kiosk, pos)
 
