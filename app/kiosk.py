@@ -27,7 +27,6 @@ from game.poker_game import VideoPokerGame
 from game.statistics import CareerStatistics
 from hardware.input_manager import InputAction, InputManager
 from hardware.led_manager import LedManager
-from hardware.ticket_printer import TicketPrinter
 
 
 class VideoPokerKiosk:
@@ -90,13 +89,6 @@ class VideoPokerKiosk:
         self.arcade_renderer.set_sound_manager(self.sound_manager)
         self.slot_renderer.set_sound_manager(self.sound_manager)
         
-        # Initialize ticket printer
-        self.ticket_printer = TicketPrinter(
-            enabled=config.ENABLE_TICKET_PRINTER,
-            simulation_mode=config.TICKET_PRINTER_SIMULATION,
-            ticket_dir=config.TICKET_DIR
-        )
-        
         # Initialize input manager
         self.input_manager = InputManager(
             simulation_mode=config.SIMULATION_MODE,
@@ -116,6 +108,7 @@ class VideoPokerKiosk:
         # Game control flags
         self.running = True
         self.next_application: Optional[str] = None
+        self.shutdown_chord_started_at: Optional[float] = None
         self.in_menu = True  # Start in menu
         self.paused = False
         self.speed_levels = config.SPEED_LEVELS  # Use simplified levels from config
@@ -135,7 +128,6 @@ class VideoPokerKiosk:
             print("  Click on menu items to select")
             print("  ESC: Switch to RetroPie from menu / Open service controls from game")
             print("  C: Open ATM from menu")
-            print("  I: Insert ticket (cash in)")
             print("  F: Trigger bonus Four of a Kind (poker debug/demo)")
             print("  S: Advanced stats / history (from menu only)")
             print("\n" + "=" * 50)
@@ -163,10 +155,6 @@ class VideoPokerKiosk:
         self.input_manager.register_handler(InputAction.QUIT, lambda: input_handlers.handle_quit(self))
     
     # Delegated methods for compatibility with existing code
-    def _handle_cash_in(self):
-        """Delegate to input handler."""
-        input_handlers.handle_cash_in(self)
-
     def _handle_pointer_down(self, pos):
         """Delegate to input handler."""
         input_handlers.handle_pointer_down(self, pos)

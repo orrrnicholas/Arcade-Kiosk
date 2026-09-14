@@ -1,5 +1,17 @@
 # Slot Machine Tuning Tools
 
+## controller_probe.py
+
+Use this on the Raspberry Pi before enabling kiosk autostart. It shows the raw
+button numbers and joystick axis/hat events reported by a USB arcade encoder.
+
+```bash
+python tools/controller_probe.py
+```
+
+Press every cabinet button and move the joystick in all four directions. Compare
+the reported button numbers with `USB_CONTROLLER_BUTTON_MAPPINGS` in `config.py`.
+
 ## slot_rtp_tuner.py
 
 Command-line tool to measure and calibrate slot machine RTP via bonus trigger probability tuning.

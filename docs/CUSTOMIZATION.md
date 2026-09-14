@@ -5,7 +5,6 @@ Most behavior is controlled in `config.py`:
 - display resolution and fullscreen
 - simulation vs hardware mode
 - initial credits and available variants
-- ticket printer behavior
 
 ## Visual Customization
 ### Colors and UI

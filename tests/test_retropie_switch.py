@@ -55,6 +55,22 @@ def test_confirming_retropie_stops_kiosk_with_launch_request():
     assert kiosk.pending_confirmation is None
 
 
+def test_confirming_exit_from_retropie_port_returns_to_emulationstation():
+    kiosk = _kiosk_stub()
+
+    with patch.object(input_handlers.config, "RUNNING_FROM_RETROPIE", True):
+        input_handlers.open_retropie_dialog(kiosk)
+
+    assert kiosk.pending_confirmation["action"] == "exit_to_retropie"
+    assert kiosk.pending_confirmation["yes_label"] == "EXIT"
+
+    input_handlers.confirm_dialog_yes(kiosk)
+
+    assert kiosk.running is False
+    assert kiosk.next_application is None
+    assert kiosk.pending_confirmation is None
+
+
 def test_launch_retropie_waits_for_emulationstation():
     with (
         patch("main.shutil.which", return_value="/usr/bin/emulationstation"),
@@ -63,3 +79,13 @@ def test_launch_retropie_waits_for_emulationstation():
         main.launch_retropie()
 
     run.assert_called_once_with(["/usr/bin/emulationstation"], check=False)
+
+
+def test_power_off_system_uses_noninteractive_systemctl():
+    with patch("main.subprocess.run", return_value=SimpleNamespace(returncode=0)) as run:
+        main.power_off_system()
+
+    run.assert_called_once_with(
+        ["sudo", "-n", "/usr/bin/systemctl", "poweroff"],
+        check=False,
+    )

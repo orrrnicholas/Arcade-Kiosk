@@ -8,6 +8,7 @@ import config
 from game.poker_game import VideoPokerGame
 from game.slot_machine import SlotMachineGame
 from game.black_stallion import BlackStallionSlot
+from game.double_top_dollar import DoubleTopDollarSlot
 
 if TYPE_CHECKING:
     from app.kiosk import VideoPokerKiosk
@@ -74,6 +75,11 @@ def start_game_from_menu(kiosk: VideoPokerKiosk, selection: Dict) -> None:
                 initial_dollars=game_dollars,
                 denomination=selection.get("denomination", 0.01),
             )
+        elif variant == "Double Top Dollar":
+            kiosk.game = DoubleTopDollarSlot(
+                initial_dollars=game_dollars,
+                denomination=selection["denomination"],
+            )
         else:  # Default to Pinball
             kiosk.game = SlotMachineGame(
                 initial_dollars=game_dollars,
@@ -96,10 +102,6 @@ def start_game_from_menu(kiosk: VideoPokerKiosk, selection: Dict) -> None:
             super_triple_play=super_triple_play_enabled,
         )
         kiosk.renderer = kiosk.arcade_renderer
-
-        # Configure strategy advisor based on settings
-        kiosk.game.set_strategy_advisor_enabled(config.STRATEGY_ADVISOR_ENABLED)
-        kiosk.game.set_strategy_advisor_warn_mode(config.STRATEGY_ADVISOR_WARN_MODE)
 
     kiosk.balance_cents -= starting_credits * denomination_cents
 

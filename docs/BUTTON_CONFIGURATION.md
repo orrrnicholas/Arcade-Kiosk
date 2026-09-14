@@ -16,21 +16,12 @@ Your arcade cabinet now supports complete button navigation for:
 ### Recommended Physical Button Configuration
 
 ```
-┌─────────────────────────────────────────┐
-│            ARCADE CABINET               │
-├─────────────────────────────────────────┤
-│                                         │
-│  [NAV UP]                  [H5]         │
-│  [NAV LEFT] [NAV RIGHT]    [H4]         │
-│  [NAV DOWN]                [H3]         │
-│                            [H2]         │
-│                            [H1]         │
-│                                         │
-│  [SELECT]  [BACK]  [BET1]  [MAXBET]   │
-│                            [DRAW]      │
-│            [CASHOUT]                   │
-│                                         │
-└─────────────────────────────────────────┘
+Player standing at the bottom of the panel:
+
+[JOYSTICK]    [H1] [H2] [H3] [H4] [H5]    [BET/X] [MAX/Y] [SELECT/START]
+                                                   [BACK/B] [DRAW/A]
+
+Future utility button, mounted slightly apart: [CASHOUT / HOTKEY]
 ```
 
 ### Button Functions
@@ -53,6 +44,23 @@ Your arcade cabinet now supports complete button navigation for:
 - **SELECT** (Enter/Confirm): Select menu items, start game, confirm dialogs
 - **BACK** (Esc): Close menus, cancel operations, return to previous screen
 - **CASHOUT** (C): Cash out credits and return to menu
+
+### Dual-Purpose RetroPie Labels
+
+The right cluster uses the same physical buttons differently in each program:
+
+| Controller number | Physical label | Arcade Kiosk | RetroPie |
+|---|---|---|---|
+| `5` | BET / X | Bet One | X |
+| `6` | MAX / Y | Max Bet | Y |
+| `7` | DRAW / A | Deal/Draw directly | A |
+| `8` | SELECT / START | Select focused control | Start |
+| `9` | BACK / B | Back / Service | B |
+| `10` optional | CASHOUT / HOTKEY | Cashout | Select and Hotkey Enable |
+
+Before button `10` is installed, map HOLD 5 (`4`) to both Select and Hotkey
+Enable in EmulationStation. After installation, move those two RetroPie
+assignments to the new button. No Arcade Kiosk configuration change is needed.
 
 ## Keyboard Simulation (PC Testing)
 
@@ -79,13 +87,19 @@ If you're using a joystick or gamepad instead of individual buttons:
 ### Joystick Mapping
 - **D-Pad**: Menu navigation (up/down/left/right)
 - **Left Analog Stick**: Menu navigation
-- **A Button**: Select / Confirm
-- **B Button**: Back / Cancel  
-- **Y Button**: Bet One
-- **LB Button**: Max Bet
-- **Right Stick Press**: Cashout
+- **A / DRAW**: Deal/Draw directly
+- **B / BACK**: Back / Cancel
+- **X / BET**: Bet One
+- **Y / MAX**: Max Bet
+- **START / SELECT**: Select focused kiosk controls; Start in RetroPie
+- **Optional CASHOUT / HOTKEY**: Cashout in the kiosk; Select/Hotkey in RetroPie
 
 **Note**: Analog stick uses deadzone of 0.5 to avoid accidental input
+
+In menus and video poker, the focused control is outlined. Move the D-pad or
+stick to reach enabled on-screen controls and press Select to activate one.
+Disabled controls are skipped. In PAYS and HELP, Up/Down scrolls while
+Left/Right changes the focused view button; Back always returns or cancels.
 
 ## Raspberry Pi GPIO Configuration
 
@@ -267,7 +281,7 @@ Joystick detected: [your controller name]
 
 OR for GPIO (after implementation):
 ```
-GPIO handlers registered for 10 buttons
+GPIO handlers registered for configured buttons
 ```
 
 ## Troubleshooting

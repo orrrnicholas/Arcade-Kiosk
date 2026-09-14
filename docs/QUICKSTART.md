@@ -52,7 +52,7 @@ The game starts with an arcade-style menu:
 1. Press **B** to bet (or **M** for max bet)
 2. Press **D** to deal
 3. Click cards or press **1-5** to hold
-4. Press **D** to draw
+4. Press **Enter** to draw
 5. Collect winnings!
 
 ### Customization
@@ -72,10 +72,10 @@ The game starts with an arcade-style menu:
    ```
 3. Edit `config.py`:
    - Set `FULLSCREEN = True`
-   - Keep `SIMULATION_MODE = True` for USB keyboard encoders
+   - Keep `SIMULATION_MODE = True` for USB game-controller encoders
 4. Test with: `python3 main.py`
-5. Install the launcher and systemd service from [docs/RASPBERRY_PI_DEPLOYMENT.md](docs/RASPBERRY_PI_DEPLOYMENT.md)
-6. Use [docs/RETROPIE_INTEGRATION.md](docs/RETROPIE_INTEGRATION.md) only if you later add RetroPie as a secondary feature
+5. For a one-card RetroPie cabinet, follow [BEGINNER_PI_SETUP_GUIDE.md](BEGINNER_PI_SETUP_GUIDE.md) and run `bash pi/install_retropie_port.sh`
+6. Use [RASPBERRY_PI_DEPLOYMENT.md](RASPBERRY_PI_DEPLOYMENT.md) only for a Raspberry Pi OS kiosk-only installation
 
 ## Need Help?
 

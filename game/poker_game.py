@@ -10,7 +10,6 @@ from .deck import Deck, Card
 from .hand import HandEvaluator, DeucesWildEvaluator
 from .paytables import get_paytable, PayTable
 from .statistics import SessionStatistics, CareerStatistics
-from .strategy_advisor import StrategyAdvisor, StrategyAdvice
 
 
 class GameState(Enum):
@@ -203,11 +202,6 @@ class VideoPokerGame:
         self.session_stats.num_hands = num_hands
         self.session_stats.denomination = denomination
         self.session_stats.starting_credits = self.credits  # Store calculated credits
-        
-        # Strategy advisor (PHASE 2)
-        self.strategy_advisor = StrategyAdvisor(variant, game=self)
-        self.strategy_advisor.enabled = False  # Disabled by default
-        self.current_advice: Optional[StrategyAdvice] = None
         
         # Statistics (for future expansion)
         self.total_hands_played = 0
@@ -901,9 +895,6 @@ class VideoPokerGame:
         self.session_stats.ending_credits = 0
         self.session_stats.end_session()
         
-        # TODO: Trigger ticket printer here when hardware is connected
-        # printer.print_ticket(amount)
-        
         return amount
     
     def get_session_stats(self) -> Dict:
@@ -923,52 +914,6 @@ class VideoPokerGame:
             Dict with comprehensive statistics
         """
         return self.session_stats.get_detailed_summary()
-    
-    def get_strategy_advice(self) -> Optional[StrategyAdvice]:
-        """
-        Get current play recommendation during holding phase
-        
-        Returns:
-            StrategyAdvice with recommendation, or None if not available
-        """
-        if not self.strategy_advisor.enabled:
-            return None
-        
-        if self.state != GameState.HOLDING:
-            return None
-        
-        # Get cards from first hand (all hands start the same)
-        if not self.hands or not self.hands[0].cards:
-            return None
-        
-        cards = self.hands[0].cards
-        holds = self.hands[0].held
-        
-        if len(cards) < 5 or len(holds) < 5:
-            return None
-        
-        # Get recommendation
-        advice = self.strategy_advisor.get_recommendation(cards, holds)
-        self.current_advice = advice
-        return advice
-    
-    def set_strategy_advisor_enabled(self, enabled: bool):
-        """
-        Enable/disable strategy advisor
-        
-        Args:
-            enabled: True to show recommendations
-        """
-        self.strategy_advisor.set_enabled(enabled)
-    
-    def set_strategy_advisor_warn_mode(self, warn_mode: bool):
-        """
-        Set strategy advisor display mode
-        
-        Args:
-            warn_mode: True = show only on errors, False = always show
-        """
-        self.strategy_advisor.set_warn_mode(warn_mode)
     
     def save_session_stats(self, filepath: str) -> bool:
         """

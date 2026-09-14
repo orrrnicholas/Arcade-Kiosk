@@ -3,6 +3,7 @@ Configuration file for Video Poker Arcade Kiosk
 Contains game settings, hardware mappings, and display parameters
 """
 
+import os
 import platform
 
 # ============================================================================
@@ -22,6 +23,7 @@ def _is_raspberry_pi():
     return False
 
 IS_RASPBERRY_PI = _is_raspberry_pi()
+RUNNING_FROM_RETROPIE = os.environ.get("ARCADE_KIOSK_RETROPIE_PORT") == "1"
 
 # ============================================================================
 # PERFORMANCE SETTINGS (Raspberry Pi Optimization)
@@ -85,7 +87,7 @@ BUTTON_HOVER_COLOR = (150, 150, 255)
 # is fully implemented for your cabinet.
 SIMULATION_MODE = True
 
-# Keyboard mappings for simulation mode and USB keyboard encoders
+# Reference keyboard mappings. Runtime navigation also supports arrows and WASD.
 KEY_MAPPINGS = {
     'HOLD_1': '1',
     'HOLD_2': '2',
@@ -94,11 +96,14 @@ KEY_MAPPINGS = {
     'HOLD_5': '5',
     'BET_ONE': 'b',
     'MAX_BET': 'm',
-    'DEAL_DRAW': 'd',
+    'DEAL_DRAW': 'enter',
     'CASHOUT': 'c'
 }
 
 # USB arcade encoder button numbers as reported by pygame (zero-based).
+# Button 10 is optional: it is the future dedicated Cashout button in Arcade
+# Kiosk and RetroPie Select/Hotkey utility button. Controllers with only buttons
+# 0-9 use Back -> Cash Out from the idle service dialog.
 USB_CONTROLLER_BUTTON_MAPPINGS = {
     0: 'HOLD_1',
     1: 'HOLD_2',
@@ -107,9 +112,10 @@ USB_CONTROLLER_BUTTON_MAPPINGS = {
     4: 'HOLD_5',
     5: 'BET_ONE',
     6: 'MAX_BET',
-    7: 'SELECT',
-    8: 'CASHOUT',
+    7: 'DEAL_DRAW',
+    8: 'SELECT',
     9: 'BACK',
+    10: 'CASHOUT',
 }
 
 # GPIO pin mappings for Raspberry Pi (when not in simulation mode)
@@ -186,6 +192,9 @@ LED_GPIO_MAPPINGS = {
 JOYSTICK_DEADZONE = 0.5  # Deadzone for analog sticks (0.0 to 1.0)
                          # Higher values = less sensitive to stick drift
 
+# Hold both service buttons for this long to shut down the Raspberry Pi safely.
+SHUTDOWN_HOLD_SECONDS = 3.0
+
 # Debounce time for GPIO button presses (milliseconds)
 GPIO_DEBOUNCE_TIME = 300  # Standard debounce: 300ms
                           # Increase if buttons trigger multiple times
@@ -212,10 +221,6 @@ DEFAULT_VARIANT = 'Jacks or Better'
 MULTIHAND_OPTIONS = [1, 3, 5, 10]  # Single, Triple, Five, Ten Play (removed 25/50/100 for Pi performance)
 DEFAULT_HANDS = 1
 
-# Strategy Advisor Settings (Warn on Strategy Errors)
-STRATEGY_ADVISOR_ENABLED = False  # Enable/disable strategy advice display
-STRATEGY_ADVISOR_WARN_MODE = True   # True = show only on errors, False = always show advice
-
 # ============================================================================
 # ANIMATION & GAME SPEED SETTINGS
 # ============================================================================
@@ -241,13 +246,8 @@ AUDIO_MIXER_BUFFER = 512       # Standard buffer size for Pygame
 # ============================================================================
 # HARDWARE INTEGRATION (Future expansion)
 # ============================================================================
-ENABLE_TICKET_PRINTER = True   # Set to True when printer is connected (currently simulation mode)
 ENABLE_CARD_READER = False     # Set to True when card reader is connected
-ENABLE_LED_BACKLIGHT = True    # Enable button LED backlight control
-
-# Ticket printer settings
-TICKET_PRINTER_SIMULATION = True  # Set to False for real hardware
-TICKET_DIR = "./tickets"           # Directory for ticket storage (simulation mode)
+ENABLE_LED_BACKLIGHT = False   # LEDs are powered directly by the USB encoder
 
 # ============================================================================
 # STATISTICS & CAREER TRACKING (Disabled on Raspberry Pi)

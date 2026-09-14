@@ -2,6 +2,11 @@
 """
 Quick test of single hand UI rendering
 """
+if __name__ != "__main__":
+    import pytest
+
+    pytest.skip("interactive UI script", allow_module_level=True)
+
 import pygame
 import sys
 

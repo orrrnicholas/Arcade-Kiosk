@@ -82,7 +82,7 @@ assets/
 
 **Design Notes**:
 - Match actual button styling (#FFD700 background, black text, 3D bevel)
-- Show all 8 buttons: PAYS, HELP, EV, MORE GAMES, SPEED, DEAL/DRAW, BET ONE, BET MAX
+- Show all 7 buttons: PAYS, HELP, MORE GAMES, SPEED, DEAL/DRAW, BET ONE, BET MAX
 - Include denomination coin in center
 - Add brief one-line description under each button
 

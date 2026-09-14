@@ -122,6 +122,7 @@ class MenuRenderer:
         self.selected_sidebar_idx: int = 0
         self.selected_center_idx: int = 0
         self.selected_denom_idx: int = 2  # Default to 25¢
+        self.selected_control_idx: int = 0
         self.menu_focus: str = 'center'
         self.selected_ultimate_x_hands: int = 3
         self.selected_ultimate_x_tab_idx: int = 0
@@ -422,7 +423,7 @@ class MenuRenderer:
                 'enabled': True,
                 'games': [
                     ('Pinball', 'Pinball', True, (255, 120, 40), {'item_id': 'pinball'}),
-                    ('Black Stallion', 'Black Stallion', True, (80, 80, 80), {'item_id': 'black_stallion'}),
+                    ('Double Top\nDollar', 'Double Top Dollar', True, (36, 156, 130), {'item_id': 'double_top_dollar'}),
                 ],
             },
         }
@@ -658,7 +659,14 @@ class MenuRenderer:
                     self.selected_ultimate_x_hands = self.HAND_COUNT_TAB_VALUES[self.selected_ultimate_x_tab_idx]
                     self._update_sidebar_and_center()
             elif self.menu_focus == 'denom':
-                self.menu_focus = 'center'
+                controls = self._get_enabled_control_actions()
+                if controls:
+                    self.menu_focus = 'controls'
+                    self.selected_control_idx = min(1, len(controls) - 1)
+            elif self.menu_focus == 'controls':
+                controls = self._get_enabled_control_actions()
+                if controls:
+                    self.selected_control_idx = (self.selected_control_idx - 1) % len(controls)
 
         elif action == 'nav_right':
             if self.menu_focus == 'sidebar':
@@ -678,6 +686,18 @@ class MenuRenderer:
                 else:
                     self.selected_center_idx = self._move_selection_to_enabled(
                         self.center_items, self.selected_center_idx, 1)
+            elif self.menu_focus == 'denom':
+                controls = self._get_enabled_control_actions()
+                if controls:
+                    self.menu_focus = 'controls'
+                    self.selected_control_idx = next(
+                        (index for index, action_name in enumerate(controls) if action_name in {'show_stats', 'return_to_game'}),
+                        0,
+                    )
+            elif self.menu_focus == 'controls':
+                controls = self._get_enabled_control_actions()
+                if controls:
+                    self.selected_control_idx = (self.selected_control_idx + 1) % len(controls)
 
         elif action == 'nav_up':
             if self.menu_focus == 'sidebar' and self.selected_sidebar_idx > 0:
@@ -712,6 +732,8 @@ class MenuRenderer:
             elif self.menu_focus == 'denom' and self.selected_denom_idx > 0:
                 self.selected_denom_idx -= 1
                 self.current_denomination = self.denom_items[self.selected_denom_idx].value
+            elif self.menu_focus == 'controls':
+                self.menu_focus = 'center'
 
         elif action == 'nav_down':
             if self.menu_focus == 'sidebar' and self.selected_sidebar_idx < len(self.sidebar_items) - 1:
@@ -735,11 +757,22 @@ class MenuRenderer:
                         self.selected_center_idx,
                         cols,
                     )
+                else:
+                    self.menu_focus = 'denom'
             elif self.menu_focus == 'ultimate_x_tabs':
                 self.menu_focus = 'center'
             elif self.menu_focus == 'denom' and self.selected_denom_idx < len(self.denom_items) - 1:
                 self.selected_denom_idx += 1
                 self.current_denomination = self.denom_items[self.selected_denom_idx].value
+
+    def _get_enabled_control_actions(self) -> List[str]:
+        """Return enabled bottom-bar controls in visual left-to-right order."""
+        controls = ['atm', 'launch_retropie']
+        if self._is_stats_available():
+            controls.append('show_stats')
+        if self._is_back_available():
+            controls.append('return_to_game')
+        return controls
     
     def handle_menu_selection(self) -> Optional[Dict[str, Any]]:
         """
@@ -768,6 +801,13 @@ class MenuRenderer:
             return None
 
         if self.menu_focus == 'ultimate_x_tabs':
+            return None
+
+        if self.menu_focus == 'controls':
+            controls = self._get_enabled_control_actions()
+            if controls:
+                self.selected_control_idx %= len(controls)
+                return {'action': controls[self.selected_control_idx]}
             return None
 
         # Start game when focused on center game list.
@@ -813,11 +853,12 @@ class MenuRenderer:
         Returns:
             Dict with 'sidebar', 'center', 'denom' focus rectangles
         """
-        focus_rects = {
+        focus_rects: Dict[str, Optional[pygame.Rect]] = {
             'sidebar': None,
             'center': None,
             'denom': None,
             'ultimate_x_tabs': None,
+            'controls': None,
         }
         
         if not hasattr(self, 'menu_focus'):
@@ -843,6 +884,16 @@ class MenuRenderer:
             focus_rects['denom'] = self._denom_item_rects[self.selected_denom_idx]
         elif self.menu_focus == 'ultimate_x_tabs' and self.selected_ultimate_x_tab_idx < len(self._ultimate_x_tab_rects):
             focus_rects['ultimate_x_tabs'] = self._ultimate_x_tab_rects[self.selected_ultimate_x_tab_idx]
+        elif self.menu_focus == 'controls':
+            actions = self._get_enabled_control_actions()
+            rects = {
+                'atm': self.atm_button_rect,
+                'launch_retropie': self.retropie_button_rect,
+                'show_stats': self.stats_button_rect,
+                'return_to_game': self.menu_back_button_rect,
+            }
+            if actions:
+                focus_rects['controls'] = rects[actions[self.selected_control_idx % len(actions)]]
         
         return focus_rects
 
@@ -1445,7 +1496,11 @@ class MenuRenderer:
         atm_rect = pygame.Rect(atm_x, atm_y, button_width, button_height)
         self.atm_button_rect = atm_rect
 
-        atm_hovered = bool(mouse_pos and atm_rect.collidepoint(mouse_pos))
+        focused_action = None
+        enabled_controls = self._get_enabled_control_actions()
+        if self.menu_focus == 'controls' and enabled_controls:
+            focused_action = enabled_controls[self.selected_control_idx % len(enabled_controls)]
+        atm_hovered = bool(mouse_pos and atm_rect.collidepoint(mouse_pos)) or focused_action == 'atm'
         image_drawn = self._draw_button_with_image(atm_rect, 'bottom', 'atm', hovered=atm_hovered)
         
         if not image_drawn:
@@ -1457,7 +1512,7 @@ class MenuRenderer:
         retropie_x = atm_rect.right + button_spacing
         retropie_rect = pygame.Rect(retropie_x, atm_y, button_width, button_height)
         self.retropie_button_rect = retropie_rect
-        retropie_hovered = bool(mouse_pos and retropie_rect.collidepoint(mouse_pos))
+        retropie_hovered = bool(mouse_pos and retropie_rect.collidepoint(mouse_pos)) or focused_action == 'launch_retropie'
         image_drawn = self._draw_button_with_image(
             retropie_rect,
             'bottom',
@@ -1474,7 +1529,8 @@ class MenuRenderer:
                 width=3 if retropie_hovered else 2,
                 border_radius=4,
             )
-            retropie_text = self.font_small.render("RETROPIE", True, self.colors.TEXT_WHITE)
+            label = "EXIT" if config.RUNNING_FROM_RETROPIE else "RETROPIE"
+            retropie_text = self.font_small.render(label, True, self.colors.TEXT_WHITE)
             self.screen.blit(retropie_text, retropie_text.get_rect(center=retropie_rect.center))
         
         # 2. Denomination coins (centered)
@@ -1545,7 +1601,7 @@ class MenuRenderer:
         self.stats_button_rect = stats_rect
         
         stats_available = self._is_stats_available()
-        stats_hovered = mouse_pos and stats_rect.collidepoint(mouse_pos) and stats_available
+        stats_hovered = bool(mouse_pos and stats_rect.collidepoint(mouse_pos) and stats_available) or focused_action == 'show_stats'
         stats_disabled = not stats_available
         
         # Try to draw stats button with custom image first
@@ -1585,7 +1641,7 @@ class MenuRenderer:
         self.menu_back_button_rect = back_rect
         
         back_available = self._is_back_available()
-        back_hovered = mouse_pos and back_rect.collidepoint(mouse_pos) and back_available
+        back_hovered = bool(mouse_pos and back_rect.collidepoint(mouse_pos) and back_available) or focused_action == 'return_to_game'
         
         # Try to draw with custom image first
         image_drawn = self._draw_button_with_image(back_rect, 'bottom', 'back',

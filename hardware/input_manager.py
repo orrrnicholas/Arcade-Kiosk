@@ -68,6 +68,7 @@ class InputManager:
         # Track button states to detect button press (not hold)
         self.button_states: Dict[InputAction, bool] = {action: False for action in InputAction}
         self.axis_active_actions: Set[InputAction] = set()
+        self.pressed_joystick_buttons: Set[int] = set()
         
         # Keyboard mapping for simulation
         self.key_to_action = {
@@ -116,9 +117,10 @@ class InputManager:
             4: 'HOLD_5',
             5: 'BET_ONE',
             6: 'MAX_BET',
-            7: 'SELECT',
-            8: 'CASHOUT',
+            7: 'DEAL_DRAW',
+            8: 'SELECT',
             9: 'BACK',
+            10: 'CASHOUT',
         }
         configured_mappings = joystick_button_mappings or default_button_mappings
         self.joystick_button_actions = {
@@ -318,6 +320,7 @@ class InputManager:
         
         action = self.joystick_button_actions.get(event.button)
         if action:
+            self.pressed_joystick_buttons.add(event.button)
             self._trigger_action(action)
         return action
 
@@ -325,7 +328,14 @@ class InputManager:
         """Release a mapped joystick button action."""
         action = self.joystick_button_actions.get(button)
         if action:
-            self._release_action(action)
+            self.pressed_joystick_buttons.discard(button)
+            same_action_is_pressed = any(
+                pressed_button != button and pressed_action == action
+                for pressed_button, pressed_action in self.joystick_button_actions.items()
+                if pressed_button in self.pressed_joystick_buttons
+            )
+            if not same_action_is_pressed:
+                self._release_action(action)
     
     def update(self):
         """
@@ -342,8 +352,21 @@ class InputManager:
                 self.button_states[action] = False
 
         if self.joystick:
-            for button, action in self.joystick_button_actions.items():
-                if button >= self.joystick.get_numbuttons() or not self.joystick.get_button(button):
+            button_count = self.joystick.get_numbuttons()
+            for button in self.joystick_button_actions:
+                if button < button_count and self.joystick.get_button(button):
+                    self.pressed_joystick_buttons.add(button)
+                else:
+                    self.pressed_joystick_buttons.discard(button)
+
+            for action in set(self.joystick_button_actions.values()):
+                action_is_pressed = any(
+                    pressed_action == action and button in self.pressed_joystick_buttons
+                    for button, pressed_action in self.joystick_button_actions.items()
+                )
+                if action_is_pressed:
+                    self.button_states[action] = True
+                else:
                     self.button_states[action] = False
 
             hat_x, hat_y = self.joystick.get_hat(0) if self.joystick.get_numhats() > 0 else (0, 0)
@@ -384,6 +407,10 @@ class InputManager:
             InputAction.HOLD_4,
             InputAction.HOLD_5,
         ]
+
+    def are_actions_pressed(self, *actions: InputAction) -> bool:
+        """Return whether every requested action is currently held."""
+        return all(self.button_states[action] for action in actions)
     
     def cleanup(self):
         """Clean up hardware resources"""

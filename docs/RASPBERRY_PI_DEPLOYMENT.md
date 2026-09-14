@@ -1,35 +1,56 @@
 # Raspberry Pi Deployment
 
+> This document describes a Raspberry Pi OS installation where Arcade Kiosk
+> owns boot. For the recommended one-card RetroPie cabinet, flash RetroPie and
+> install Arcade Kiosk as an EmulationStation Port using
+> [BEGINNER_PI_SETUP_GUIDE.md](BEGINNER_PI_SETUP_GUIDE.md). Do not combine the
+> autostart steps in this document with that setup.
+
 This project is ready to run as a dedicated Raspberry Pi kiosk.
 
-For the first cabinet build, use a USB keyboard encoder. That is the primary supported hardware path. Treat direct GPIO as an advanced follow-up task.
+This cabinet uses Raspberry Pi OS 64-bit Desktop, a USB game-controller encoder,
+and a 1920x1080 HDMI+USB touchscreen in normal landscape orientation. Direct
+GPIO button input is not implemented and must remain disabled.
 
 ## Recommended Hardware
 
 - Raspberry Pi 4 or Raspberry Pi 5
 - 4 GB RAM or more
-- USB keyboard encoder for arcade buttons
+- USB game-controller encoder for arcade buttons and joystick
 - HDMI display or touchscreen
 - Powered speakers or monitor audio
 - Reliable power supply and active cooling
 
 ## Input Recommendation
 
-Use a USB keyboard encoder for the cabinet controls.
+Use the USB game-controller encoder for all cabinet controls.
 
 - Keep `SIMULATION_MODE = True` in [config.py](config.py)
-- Map cabinet controls to the kiosk keyboard controls
-- Do not switch to direct GPIO unless you intend to finish and test the GPIO backend
+- Keep `ENABLE_LED_BACKLIGHT = False`; this cabinet's LEDs are powered by the encoder
+- Do not switch to direct GPIO; its button-input backend is not implemented
 
-Recommended mappings:
+The intended mapping supports the ten installed buttons plus one future utility
+button:
 
-- Hold 1-5 -> `1` `2` `3` `4` `5`
-- Bet One -> `B`
-- Max Bet -> `M`
-- Cashout -> `C`
-- Up Down Left Right -> arrow keys
-- Select -> `Enter`
-- Back -> `Esc`
+- Buttons 0-4 -> Hold 1-5
+- Button 5 -> Bet One
+- Button 6 -> Max Bet
+- Button 7 -> Deal-Draw / RetroPie A
+- Button 8 -> Select / RetroPie Start
+- Button 9 -> Back / Service
+- Optional button 10 -> Cashout in Arcade Kiosk; Select / Hotkey in RetroPie
+- Joystick -> navigation
+
+Button 10 may be absent. The kiosk safely ignores it until connected.
+
+Encoder numbering varies. Verify it before installation:
+
+```bash
+python tools/controller_probe.py
+```
+
+Press every button and move the joystick in all four directions. If the reported
+numbers differ, edit `USB_CONTROLLER_BUTTON_MAPPINGS` in [config.py](config.py).
 
 ## Initial Pi Setup
 
@@ -37,7 +58,7 @@ Recommended mappings:
 
 ```bash
 sudo apt-get update
-sudo apt-get upgrade -y
+sudo apt-get full-upgrade -y
 ```
 
 2. Install runtime packages:
@@ -58,12 +79,14 @@ pip install -r requirements.txt
 4. Confirm kiosk settings in [config.py](config.py):
 
 - `FULLSCREEN = True`
-- `SIMULATION_MODE = True` for a USB keyboard encoder
+- `TEST_MODE = False`
+- `SIMULATION_MODE = True` for the USB game-controller encoder
+- `ENABLE_LED_BACKLIGHT = False` for encoder-powered LEDs
 - Leave the Raspberry Pi auto-detection enabled
 
 ## Smoke Test
 
-Run the basic setup test before installing the startup service:
+Run the basic setup test before installing autostart:
 
 ```bash
 cd /home/pi/Arcade-Kiosk
@@ -83,72 +106,88 @@ Verify these before you mount hardware permanently:
 - The display fills the screen correctly
 - The cursor is hidden
 - Every cabinet button works more than once
+- Touch input reaches every corner of the screen
 - Audio plays without distortion
-- Cashout files are written into `tickets/`
+- Cashout returns credits to the kiosk balance
+- After optional button 10 is installed, holding Cashout + Back for less than 3 seconds does not shut down
 
-## Install As a Kiosk Service
+For a combined RetroPie cabinet, stop here and use the one-card process in
+[RETROPIE_INTEGRATION.md](RETROPIE_INTEGRATION.md). The remaining autostart
+steps are only for a Raspberry Pi OS kiosk-only installation.
+
+## Install Kiosk Autostart
+
+Raspberry Pi OS uses the labwc Wayland desktop. The installer adds the kiosk to
+labwc's per-user autostart file so display, touch, controller, and audio session
+variables are available.
 
 1. Make the scripts executable:
 
 ```bash
 cd /home/pi/Arcade-Kiosk
-chmod +x pi/launch_kiosk.sh pi/install_service.sh
+chmod +x pi/launch_kiosk.sh pi/install_kiosk.sh
 ```
 
-2. Install the systemd service:
+2. Install autostart and the restricted safe-poweroff permission. Replace `pi`
+	if you chose a different desktop username:
 
 ```bash
-sudo ./pi/install_service.sh pi
+sudo ./pi/install_kiosk.sh pi
 ```
 
-3. Start it immediately:
+3. Ensure Raspberry Pi OS is configured to boot to the desktop with desktop
+	auto-login, then reboot:
 
 ```bash
-sudo systemctl start arcade-kiosk.service
+sudo raspi-config
+sudo reboot
 ```
 
-4. Check logs:
+4. If startup fails, inspect the log:
 
 ```bash
-journalctl -u arcade-kiosk.service -f
+tail -n 100 ~/.local/state/arcade-kiosk.log
 ```
-
-If you prefer manual installation, use [pi/arcade-kiosk.service](pi/arcade-kiosk.service) as the template and update the `User`, `WorkingDirectory`, `XAUTHORITY`, and `ExecStart` values.
 
 ## Prevent Screen Blanking
 
-If you run the Pi desktop, disable blanking for kiosk use.
-
-One simple approach is to add these lines to the desktop autostart file:
+Use Raspberry Pi OS's supported configuration screen:
 
 ```bash
-xset s off
-xset -dpms
-xset s noblank
+sudo raspi-config
 ```
 
-On Raspberry Pi OS, that is commonly:
+Open `Display Options`, choose `Screen Blanking`, and disable it.
+
+## Safe Cabinet Power-Off
+
+After optional button 10 is installed, hold **Cashout + Back** together for 3
+seconds. The kiosk closes its resources
+and asks Linux to power off. Wait until the green activity LED finishes its
+shutdown flashes before cutting the cabinet master switch. Never cut power while
+the Pi is running.
+
+The installer grants the desktop user permission for exactly this command:
 
 ```bash
-~/.config/lxsession/LXDE-pi/autostart
+sudo -n /usr/bin/systemctl poweroff
 ```
 
 ## Operating Model
 
 For your cabinet, the kiosk should own boot.
 
-- Power on -> Raspberry Pi boots -> kiosk service starts
+- Power on -> Raspberry Pi desktop auto-login -> kiosk starts
 - RetroPie remains optional and manual
 - Do not configure both RetroPie and the kiosk to autostart at the same time
+- Exiting or crashing EmulationStation returns to a fresh kiosk instance
 
 ## Recovery Commands
 
-```bash
-sudo systemctl restart arcade-kiosk.service
-sudo systemctl status arcade-kiosk.service
-journalctl -u arcade-kiosk.service -n 100
-```
+Use `tail -n 100 ~/.local/state/arcade-kiosk.log` for startup diagnostics. Reboot
+to restart the kiosk after intentionally closing it.
 
 ## Direct GPIO Note
 
-Direct GPIO is still an advanced path. The recommended cabinet build is USB encoder first, GPIO later only if you want it badly enough to own the additional testing and maintenance.
+Direct GPIO button input is a future path. Keep `SIMULATION_MODE = True` for this
+USB encoder build.

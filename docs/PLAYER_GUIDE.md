@@ -23,7 +23,6 @@ Payout values depend on game variant and bet size.
 - Max bet is usually best for top-hand bonuses.
 - Use `P` to open paytable details during play.
 - Use `H` for tutorial pages.
-- Use strategy advisor cues during HOLDING phase (if enabled).
 
 ## Multi-Hand Mode
 In multi-hand play:

@@ -29,12 +29,13 @@ A modular Python video poker arcade kiosk for Raspberry Pi touchscreen and arcad
 - **Authentic Multi-Hand Draw Logic** - One shared initial hand, then each hand draws from its own independent 47-card remainder deck
 
 ### 🕹️ Hardware Support
-- **9 Physical Arcade Buttons** via USB encoder:
+- **10 Physical Arcade Buttons** via USB game-controller encoder:
   - Hold 1-5 (select cards to keep)
   - Bet 1 Credit
   - Max Bet (5 credits)
-  - Deal/Draw
+   - Action / Deal/Draw
   - Cashout
+   - Back / Service
 - **15.6" Touchscreen** with built-in speakers
 - **PC Simulation Mode** for testing without hardware
 
@@ -110,7 +111,22 @@ Arcade-Kiosk/
    python main.py
    ```
 
-### Raspberry Pi Deployment
+### Raspberry Pi and RetroPie Deployment
+
+For the recommended combined cabinet, use one SD card and flash the pre-made
+RetroPie image. EmulationStation starts at boot and Arcade Kiosk appears under
+**PORTS**:
+
+```bash
+cd ~/Arcade-Kiosk
+bash pi/install_retropie_port.sh
+```
+
+Follow [docs/BEGINNER_PI_SETUP_GUIDE.md](docs/BEGINNER_PI_SETUP_GUIDE.md) from
+the SD-card flashing step through cabinet acceptance testing. Do not download
+or install RetroPie from GitHub for this setup.
+
+For a kiosk-only Raspberry Pi OS installation:
 
 1. **Install Python and dependencies**
    ```bash
@@ -125,18 +141,21 @@ Arcade-Kiosk/
    Edit `config.py`:
    ```python
    FULLSCREEN = True
-   SIMULATION_MODE = True  # Recommended for USB keyboard encoders
+   SIMULATION_MODE = True  # Required for USB keyboard/game-controller encoders
    ```
 
 3. **Set up USB encoder**
-   - Connect arcade buttons to USB encoder
-   - Map buttons to keyboard keys used by the kiosk
-   - Keep `SIMULATION_MODE = True`; the encoder is treated as a keyboard
+   - Connect the buttons and joystick to the USB encoder
+   - Run `python tools/controller_probe.py` on the Pi
+   - Match its button numbers to `USB_CONTROLLER_BUTTON_MAPPINGS`
+   - Buttons `0-9` are the current panel: button `7` is Deal/Draw and button `8` is Select/Start
+   - Optional button `10` is reserved for the future Cashout/RetroPie Hotkey utility button
+   - Keep `SIMULATION_MODE = True`; Pygame reads the encoder as a controller
 
-4. **Install the kiosk service**
-   - Use [docs/RASPBERRY_PI_DEPLOYMENT.md](docs/RASPBERRY_PI_DEPLOYMENT.md) for the systemd setup
+4. **Install Raspberry Pi OS kiosk autostart**
+   - Use [docs/RASPBERRY_PI_DEPLOYMENT.md](docs/RASPBERRY_PI_DEPLOYMENT.md)
    - Use [pi/launch_kiosk.sh](pi/launch_kiosk.sh) as the dedicated launcher
-   - Install [pi/arcade-kiosk.service](pi/arcade-kiosk.service) for auto-start
+   - Run `sudo ./pi/install_kiosk.sh <desktop-user>` for labwc/Wayland autostart
 
 5. **Optional direct GPIO wiring**
    - GPIO wiring is still an advanced path
@@ -151,14 +170,15 @@ Arcade-Kiosk/
 | 1-5 | Hold cards 1-5 |
 | B | Bet One Credit |
 | M | Max Bet (5 credits) |
-| D | Deal/Draw |
+| Enter / Space | Select / Deal/Draw |
+| D | Navigate right (WASD navigation) |
 | C | Cashout |
 | V | Change Variant |
 | H | Change Number of Hands |
 | P | Open Paytable Overlay |
 | H | Open/close Tutorial Overlay |
 | S | Open Advanced Stats (Career/Achievements/History) |
-| ESC | Quit |
+| ESC | Back / service control |
 
 ### Mouse/Touchscreen
 - Click on cards to toggle hold (during holding phase)
@@ -168,7 +188,8 @@ Arcade-Kiosk/
 - Bet 1 Credit: Add 1 credit per hand to bet (max 5)
 - Max Bet: Automatically bet 5 credits and deal
 - Deal/Draw: Deal initial cards or draw replacements
-- Cashout: Cash out remaining credits (prints ticket if printer enabled)
+- Cashout: Return remaining credits to the kiosk balance
+- Optional Cashout + Back: Hold for 3 seconds to shut down the Pi safely after button 10 is installed
 
 ## Configuration
 
@@ -259,7 +280,6 @@ paytables = {
 These features are marked with TODO comments in the code:
 
 ### Hardware Integration
-- [ ] Ticket printer support (see `poker_game.py` cashout method)
 - [ ] Player card reader for tracking credits
 - [ ] LED backlight control for arcade buttons
 - [ ] Bill acceptor integration

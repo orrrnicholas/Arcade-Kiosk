@@ -51,6 +51,7 @@ class SlotMachineGame:
     """Classic casino 3-wheel slot with a single center payline."""
 
     GAME_TYPE = "SLOTS"
+    BONUS_SYMBOL = "PINBALL"
 
     BONUS_POCKETS: Dict[str, int] = {
         "C15": 15,
@@ -250,12 +251,6 @@ class SlotMachineGame:
     def paytable(self):
         return self.paytable_info
 
-    def set_strategy_advisor_enabled(self, _enabled: bool) -> None:
-        """No-op compatibility method."""
-
-    def set_strategy_advisor_warn_mode(self, _warn_mode: bool) -> None:
-        """No-op compatibility method."""
-
     def is_animating(self) -> bool:
         bonus_animating = self.bonus_mode_active and not self.bonus_waiting_for_shot
         return self._spinning or bonus_animating or self.state == GameState.COUNTING_UP
@@ -387,7 +382,7 @@ class SlotMachineGame:
         self._final_spin_symbols = (
             self._roll_reel_symbol(0),
             self._roll_reel_symbol(1),
-            "PINBALL",
+            self.BONUS_SYMBOL,
         )
         self._configure_reel_stop_profile()
         return True
@@ -532,13 +527,13 @@ class SlotMachineGame:
                         self.spin_buffer[idx] = self._get_random_symbol_for_animation(idx)
                         self.spin_buffer_below[idx] = self._get_random_symbol_for_animation(idx)
 
-                # In near-miss mode, flash PINBALL on reel 3 during the tease window.
+                # In near-miss mode, flash the feature symbol during the tease window.
                 if self._reel3_tease_mode == "near_miss" and not self._reels_stopped[2]:
                     tease_start = self._reel_stop_offsets[2] - self.REEL3_TEASE_EXTRA_NEARMISS
                     if self._spin_elapsed >= tease_start:
                         pulse = int((self._spin_elapsed - tease_start) / 0.18)
                         if pulse % 2 == 0:
-                            self.spin_buffer[2] = "PINBALL"
+                            self.spin_buffer[2] = self.BONUS_SYMBOL
                 self._shuffle_tick -= 0.18
 
             stop_count = 0
@@ -629,7 +624,7 @@ class SlotMachineGame:
             self.bonus_triggered = False
             self._bonus_reveal_sfx_pending = True
             self.state = GameState.SHOWING_RESULTS
-            self.win_name = "PINBALL BONUS - PRESS DEAL OR TAP TO START"
+            self.win_name = self._get_bonus_entry_prompt()
             return
 
         if payout > 0:
@@ -641,6 +636,9 @@ class SlotMachineGame:
         else:
             self._counting_remaining = 0
             self.state = GameState.SHOWING_RESULTS
+
+    def _get_bonus_entry_prompt(self) -> str:
+        return "PINBALL BONUS - PRESS DEAL OR TAP TO START"
 
     def _evaluate_payout(self, symbols: Tuple[str, str, str], bet: int) -> Tuple[int, str]:
         """Evaluate payout using IGT Pinball rules with DOUBLE_DIAMOND as wild multiplier and cherry special cases."""

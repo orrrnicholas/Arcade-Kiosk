@@ -3,14 +3,11 @@ Arcade-style video poker renderer
 Displays video poker in professional arcade cabinet style matching industry standards
 """
 import pygame
-from typing import List, Tuple, Optional, Dict, Any
+from typing import Any, Dict, List, Optional, Set, Tuple
 import sys
 import os
 import math
 import re
-import threading
-import time
-from queue import Queue
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
@@ -25,7 +22,6 @@ from display.text_styles import create_cash_style_text_surface, render_cash_styl
 from display.format_utils import format_denomination_label, normalize_denom_id
 from display.image_loader import ImageLoader
 from display.click_handler_mixin import ClickHandlerMixin
-from game.strategy_advisor import EVComputationCancelled
 
 
 # ============================================================================
@@ -95,7 +91,8 @@ class ArcadeRenderer(ClickHandlerMixin):
         
         # Button rects for click detection
         self.button_rects: Dict[str, pygame.Rect] = {}
-        self.disabled_button_keys: set[str] = set()
+        self.disabled_button_keys: Set[str] = set()
+        self.focused_control_key: str = 'DEAL DRAW'
         self.card_rects: List[pygame.Rect] = []
         self.base_hand_rects: List[pygame.Rect] = []
         self.special_view_exit_rect: Optional[pygame.Rect] = None
@@ -112,28 +109,8 @@ class ArcadeRenderer(ClickHandlerMixin):
         # Speed display state (set by kiosk before rendering)
         self.speed_idx = 1  # Default to NORMAL
         
-        # Loading spinner animation (for EV calculations)
-        self.spinner_angle = 0  # Rotation angle for spinner
-        self.spinner_visible = False  # Whether to show the spinner
-        self.ev_results_computed = False  # Whether EV results are ready for current hand
-        self.last_ev_hand_signature = None  # Signature of last computed hand to detect changes
-        self.ev_results_cache = None  # Cached rendered EV results surface
-        
-        # Threading for non-blocking EV computation (critical for Raspberry Pi performance)
-        self.ev_computation_thread: Optional[threading.Thread] = None
-        self.ev_computation_active = False  # Flag to check if thread is running
-        self.ev_computation_result_queue: Queue = Queue()  # Thread-safe queue for results
-        self.ev_computation_cancel_flag = False  # Signal to cancel current computation
-        self.ev_computation_generation = 0  # Monotonic id used to cancel stale workers immediately
-        self.ev_progress_percent = 0.0
-        self.ev_progress_phase = "Computing EV"
-        self.ev_computation_started_at = 0.0
-        self.ev_computation_timeout_sec = 180.0
-        self.ev_cancel_click_debounce_sec = 0.25
-        self.ev_cancel_last_click_at = 0.0
-        
         # Paytable viewer state
-        self.view_mode = 'GAME'  # 'GAME', 'PAYS', 'HELP', 'EV'
+        self.view_mode = 'GAME'  # 'GAME', 'PAYS', 'HELP'
         self.paytable_page = 0  # Current page of paytable
         self.total_paytable_pages = 1  # Will be calculated when showing paytable
         
@@ -709,9 +686,7 @@ class ArcadeRenderer(ClickHandlerMixin):
             self.badge_sounds_played.clear()
         
         # Clear screen - arcade blue background
-        # (Skip clearing for EV view since it handles its own screen management)
-        if self.view_mode != 'EV':
-            self.screen.fill(self.colors.BG_DARK)
+        self.screen.fill(self.colors.BG_DARK)
         
         self.special_view_exit_rect = None
 
@@ -728,9 +703,6 @@ class ArcadeRenderer(ClickHandlerMixin):
             # Set special_view_exit_rect to the HELP button rect for click detection
             if 'HELP' in self.button_rects:
                 self.special_view_exit_rect = self.button_rects['HELP']
-        elif self.view_mode == 'EV':
-            self._render_ev_ranking_screen(game)  # Handles its own rendering and display.flip()
-            return  # Skip the final flip below since EV handles it
         else:
             # Normal game view
             self._render_game_view(game)
@@ -845,12 +817,6 @@ class ArcadeRenderer(ClickHandlerMixin):
         # Render center game area with calculated card dimensions
         self._render_center_hands(game, game_area_x, header_height, game_area_width, middle_height, card_height)
         
-        # Render strategy advisor if enabled and in HOLDING state
-        if game.state == GameState.HOLDING and game.strategy_advisor.enabled:
-            advice = game.get_strategy_advice()
-            if advice:
-                self._render_strategy_advisor_panel(game, advice)
-        
         # Base hand at bottom with calculated card dimensions
         self._render_base_hand(game, self.section_gap, header_height + middle_height, self.width - (self.section_gap * 2), base_hand_height, card_height)
         
@@ -923,12 +889,6 @@ class ArcadeRenderer(ClickHandlerMixin):
         # Render single hand with much larger cards - now centered
         self._render_single_hand_cards(game, self.section_gap, cards_y, 
                                        self.width - (self.section_gap * 2), cards_height)
-        
-        # Render strategy advisor if enabled and in HOLDING state
-        if game.state == GameState.HOLDING and game.strategy_advisor.enabled:
-            advice = game.get_strategy_advice()
-            if advice:
-                self._render_strategy_advisor_panel(game, advice)
         
         # Bottom info (credits and winnings)
         self._render_bottom_info(game)
@@ -1119,10 +1079,13 @@ class ArcadeRenderer(ClickHandlerMixin):
             denom_text = denom_font.render(denom_str, True, (0, 0, 0))
             denom_rect = denom_text.get_rect(center=coin_center)
             self.screen.blit(denom_text, denom_rect)
+
+        if self.focused_control_key == 'DENOMINATION' and game.state == GameState.IDLE:
+            pygame.draw.circle(self.screen, self.colors.TEXT_WHITE, coin_center, coin_size // 2 + 4, 5)
         
-        # Draw "TAP TO CHANGE" hint below coin (small text)
+        # Draw interaction hint below coin (small text)
         hint_font = pygame.font.Font(None, 18)
-        hint_text = hint_font.render("TAP TO CHANGE", True, self.colors.TEXT_WHITE)
+        hint_text = hint_font.render("SELECT TO CHANGE", True, self.colors.TEXT_WHITE)
         hint_rect = hint_text.get_rect(centerx=coin_center[0], top=coin_y + coin_size + 3)
         self.screen.blit(hint_text, hint_rect)
     
@@ -2315,49 +2278,6 @@ class ArcadeRenderer(ClickHandlerMixin):
         """
         return render_cash_style_text(self.screen, text, font, x, y)
 
-    def _render_strategy_advisor_panel(self, game, advice):
-        """Render strategy recommendation panel during HOLDING state"""
-        from game.poker_game import GameState
-        
-        # Panel dimensions
-        panel_width = 320
-        panel_height = 100
-        panel_x = (self.width - panel_width) // 2
-        panel_y = 30  # Near top of screen, below header
-        
-        # Draw panel background with border
-        panel_rect = pygame.Rect(panel_x, panel_y, panel_width, panel_height)
-        pygame.draw.rect(self.screen, self.colors.PAYTABLE_BG, panel_rect)
-        pygame.draw.rect(self.screen, self.colors.ACCENT_GOLD, panel_rect, 3)
-        
-        # Title
-        if advice.is_optimal:
-            title_color = self.colors.WIN_GREEN
-            title_text = "OPTIMAL HOLD"
-        else:
-            title_color = self.colors.TEXT_YELLOW
-            title_text = "RECOMMENDED HOLD"
-        
-        title = self.font_small.render(title_text, True, title_color)
-        title_rect = title.get_rect(topleft=(panel_x + 10, panel_y + 8))
-        self.screen.blit(title, title_rect)
-        
-        # Recommended hold indices
-        if advice.recommended_hold:
-            hold_str = " ".join(str(i+1) for i in sorted(advice.recommended_hold))
-            hold_text = self.font_large.render(f"HOLD: [{hold_str}]", True, self.colors.TEXT_WHITE)
-        else:
-            hold_text = self.font_large.render("HOLD: NONE", True, self.colors.TEXT_WHITE)
-        
-        hold_rect = hold_text.get_rect(topleft=(panel_x + 10, panel_y + 32))
-        self.screen.blit(hold_text, hold_rect)
-        
-        # Explanation - truncate if too long
-        explanation = advice.reason[:50] + "..." if len(advice.reason) > 50 else advice.reason
-        reason_text = self.font_tiny.render(explanation, True, self.colors.TEXT_YELLOW)
-        reason_rect = reason_text.get_rect(topleft=(panel_x + 10, panel_y + 65))
-        self.screen.blit(reason_text, reason_rect)
-    
     def _render_bottom_buttons(self, game):
         """Render action buttons at bottom - arcade cabinet style with 3D beveled effect"""
         from game.poker_game import GameState
@@ -2385,13 +2305,11 @@ class ArcadeRenderer(ClickHandlerMixin):
         # Buttons change to BACK when in their respective views
         pays_label = 'BACK' if self.view_mode == 'PAYS' else 'PAYS'
         help_label = 'BACK' if self.view_mode == 'HELP' else 'HELP'
-        ev_label = 'BACK' if self.view_mode == 'EV' else 'EV'
         
         # Button definitions - split into left and right groups
         left_buttons = [
             {'label': pays_label, 'key': 'PAYS'},
             {'label': help_label, 'key': 'HELP'},
-            {'label': ev_label, 'key': 'EV'},
             {'label': 'MORE\nGAMES', 'key': 'MORE GAMES'},
         ]
         
@@ -2481,6 +2399,9 @@ class ArcadeRenderer(ClickHandlerMixin):
             text_color = (100, 100, 100)  # Dark gray text
         else:
             text_color = (0, 0, 0)  # Normal black text
+
+        if button_key == self.focused_control_key and not is_disabled:
+            pygame.draw.rect(self.screen, self.colors.TEXT_WHITE, button_rect.inflate(8, 8), width=5, border_radius=6)
         
         # Special handling for SPEED button with red arrows
         if button.get('special') == 'speed':
@@ -2555,11 +2476,8 @@ class ArcadeRenderer(ClickHandlerMixin):
 
             return True
 
-        if button_key == 'EV':
-            return game.state not in {GameState.INITIAL_DEAL, GameState.HOLDING}
-
         if button_key == 'MORE GAMES':
-            # While viewing overlays (PAYS/HELP/EV), force return via BACK first.
+            # While viewing overlays, force return via BACK first.
             if self.view_mode != 'GAME':
                 return True
             return game.state in {
@@ -2571,6 +2489,49 @@ class ArcadeRenderer(ClickHandlerMixin):
             }
 
         return False
+
+    def get_navigable_controls(self, game) -> List[str]:
+        """Return enabled in-game controls in their visual left-to-right order."""
+        controls = ['PAYS', 'HELP', 'MORE GAMES']
+        if game.state == GameState.IDLE:
+            controls.append('DENOMINATION')
+        controls.extend(['SPEED', 'DEAL DRAW', 'BET ONE', 'BET MAX'])
+        return [
+            control
+            for control in controls
+            if control == 'DENOMINATION' or not self._is_bottom_button_disabled(game, control)
+        ]
+
+    def handle_control_navigation(
+        self,
+        action: str,
+        game,
+        allowed_controls: Optional[Set[str]] = None,
+    ) -> Optional[str]:
+        """Move joystick focus across enabled in-game controls."""
+        controls = self.get_navigable_controls(game)
+        if allowed_controls is not None:
+            controls = [control for control in controls if control in allowed_controls]
+        if not controls:
+            return None
+
+        if self.focused_control_key not in controls:
+            self.focused_control_key = controls[0]
+            return self.focused_control_key
+
+        direction = -1 if action in {'nav_left', 'nav_up'} else 1
+        current_index = controls.index(self.focused_control_key)
+        self.focused_control_key = controls[(current_index + direction) % len(controls)]
+        return self.focused_control_key
+
+    def get_focused_control(self, game, allowed_controls: Optional[Set[str]] = None) -> Optional[str]:
+        """Return the focused control when it is currently actionable."""
+        controls = self.get_navigable_controls(game)
+        if allowed_controls is not None:
+            controls = [control for control in controls if control in allowed_controls]
+        if self.focused_control_key in controls:
+            return self.focused_control_key
+        return None
 
     def _render_speed_button(self, button_rect: pygame.Rect, button_label: str):
         """Render SPEED button with red arrows below text"""
@@ -2971,545 +2932,6 @@ class ArcadeRenderer(ClickHandlerMixin):
         self.help_scroll_offset += direction * scroll_speed
         self.help_scroll_offset = max(0, self.help_scroll_offset)
     
-    def _render_loading_spinner(self, message: str = "Computing optimal play..."):
-        """
-        Render a loading spinner animation with message
-        
-        Args:
-            message: Text to display above the spinner
-        """
-        # Center of screen
-        center_x = self.width // 2
-        center_y = self.height // 2
-
-        phase = self.ev_progress_phase or message
-        percent = max(0.0, min(self.ev_progress_percent, 100.0))
-
-        # Status text
-        msg_font = pygame.font.Font(None, 44)
-        msg_text = msg_font.render(phase, True, self.colors.TEXT_YELLOW)
-        msg_rect = msg_text.get_rect(center=(center_x, center_y - 90))
-        self.screen.blit(msg_text, msg_rect)
-
-        # Bar frame
-        bar_width = min(700, self.width - 120)
-        bar_height = 38
-        bar_x = center_x - (bar_width // 2)
-        bar_y = center_y - 10
-        outer_rect = pygame.Rect(bar_x, bar_y, bar_width, bar_height)
-        pygame.draw.rect(self.screen, self.colors.TEXT_WHITE, outer_rect, width=2, border_radius=8)
-
-        # Bar fill
-        fill_width = int((percent / 100.0) * (bar_width - 4))
-        if fill_width > 0:
-            fill_rect = pygame.Rect(bar_x + 2, bar_y + 2, fill_width, bar_height - 4)
-            pygame.draw.rect(self.screen, self.colors.WIN_GREEN, fill_rect, border_radius=6)
-
-        # Percent text
-        pct_font = pygame.font.Font(None, 40)
-        pct_text = pct_font.render(f"{percent:.1f}%", True, self.colors.TEXT_WHITE)
-        pct_rect = pct_text.get_rect(center=(center_x, bar_y + bar_height + 38))
-        self.screen.blit(pct_text, pct_rect)
-
-        # Elapsed runtime
-        elapsed = max(0.0, time.time() - self.ev_computation_started_at)
-        hint_font = pygame.font.Font(None, 28)
-        hint_text = hint_font.render(f"Elapsed: {elapsed:.1f}s", True, (210, 210, 210))
-        hint_rect = hint_text.get_rect(center=(center_x, bar_y + bar_height + 72))
-        self.screen.blit(hint_text, hint_rect)
-
-        # Wild-card variants are substantially heavier to evaluate exactly.
-        note_font = pygame.font.Font(None, 26)
-        note_text = note_font.render(
-            "Note: Wild-card games take significantly longer to calculate.",
-            True,
-            (225, 225, 170),
-        )
-        note_rect = note_text.get_rect(center=(center_x, bar_y + bar_height + 104))
-        self.screen.blit(note_text, note_rect)
-
-        # Cancel button: lets the player stop EV computation and return to hand.
-        button_width = 200
-        button_height = 58
-        button_x = center_x - (button_width // 2)
-        button_y = min(self.height - 90, bar_y + bar_height + 140)
-        self.special_view_exit_rect = pygame.Rect(button_x, button_y, button_width, button_height)
-
-        pygame.draw.rect(self.screen, self.colors.ACCENT_GOLD, self.special_view_exit_rect, border_radius=10)
-        pygame.draw.rect(self.screen, self.colors.TEXT_BLACK, self.special_view_exit_rect, width=3, border_radius=10)
-
-        cancel_text = self.font_button_bold.render("CANCEL", True, self.colors.TEXT_BLACK)
-        cancel_rect = cancel_text.get_rect(center=self.special_view_exit_rect.center)
-        self.screen.blit(cancel_text, cancel_rect)
-    
-    def clear_ev_cache(self):
-        """Clear EV results cache and state (call when exiting EV view)"""
-        self.ev_results_cache = None
-        self.ev_results_computed = False
-        self.last_ev_hand_signature = None
-        self.spinner_angle = 0
-        self.ev_progress_percent = 0.0
-        self.ev_progress_phase = "Computing EV"
-        # Cancel and cleanup any active computation thread
-        self._cancel_ev_computation()
-    
-    def _cancel_ev_computation(self):
-        """Cancel active EV computation thread"""
-        self.ev_computation_cancel_flag = True
-        self.ev_computation_generation += 1
-        self.ev_computation_active = False
-
-        # Do not block UI thread waiting for worker shutdown.
-        # Worker cooperatively exits once it sees generation mismatch/cancel flag.
-        while not self.ev_computation_result_queue.empty():
-            try:
-                self.ev_computation_result_queue.get_nowait()
-            except:
-                break
-
-    def _should_cancel_generation(self, generation: int) -> bool:
-        """Return True when a worker generation is no longer current."""
-        return self.ev_computation_cancel_flag or generation != self.ev_computation_generation
-    
-    def _ev_computation_worker(self, strategy_advisor, cards, hand_signature, generation: int):
-        """
-        Background worker thread for EV computation
-        This runs in a separate thread to keep UI responsive on slower hardware (e.g., Raspberry Pi)
-        
-        Args:
-            strategy_advisor: StrategyAdvisor instance
-            cards: List of Card objects to analyze
-            hand_signature: Tuple signature of the hand for validation
-            generation: Worker generation id used for cancellation validation
-        """
-        try:
-            # Check for cancellation before starting
-            if self._should_cancel_generation(generation):
-                return
-
-            def progress_callback(phase: str, processed: int, total: int):
-                if self._should_cancel_generation(generation):
-                    return
-                total = max(total, 1)
-                percent = (processed / total) * 100.0
-                self.ev_computation_result_queue.put({
-                    'type': 'progress',
-                    'phase': phase,
-                    'percent': max(0.0, min(percent, 100.0)),
-                    'generation': generation,
-                })
-
-            def should_cancel() -> bool:
-                return self._should_cancel_generation(generation)
-            
-            # Compute rankings (this is the expensive operation)
-            rankings_data = strategy_advisor.get_hold_rankings(
-                cards,
-                progress_callback=progress_callback,
-                should_cancel=should_cancel,
-            )
-            
-            # Check for cancellation before posting result
-            if self._should_cancel_generation(generation):
-                return
-            
-            # Post result to queue with signature for validation
-            self.ev_computation_result_queue.put({
-                'type': 'result',
-                'success': True,
-                'hand_signature': hand_signature,
-                'data': rankings_data,
-                'generation': generation,
-            })
-        except EVComputationCancelled:
-            # Expected path when player cancels EV view.
-            return
-        except Exception as e:
-            # Post error to queue
-            if not self._should_cancel_generation(generation):
-                self.ev_computation_result_queue.put({
-                    'type': 'result',
-                    'success': False,
-                    'error': str(e),
-                    'hand_signature': hand_signature,
-                    'generation': generation,
-                })
-        finally:
-            if generation == self.ev_computation_generation:
-                self.ev_computation_active = False
-    
-    def _start_ev_computation(self, strategy_advisor, cards, hand_signature):
-        """
-        Start background EV computation thread
-        
-        Args:
-            strategy_advisor: StrategyAdvisor instance
-            cards: List of Card objects to analyze
-            hand_signature: Tuple signature of the hand
-        """
-        # Cancel any existing computation
-        self._cancel_ev_computation()
-
-        # Create a fresh generation for this request.
-        self.ev_computation_cancel_flag = False
-        self.ev_computation_generation += 1
-        generation = self.ev_computation_generation
-
-        self.ev_progress_percent = 0.0
-        self.ev_progress_phase = "Analyzing hold EV"
-        self.ev_computation_started_at = time.time()
-        
-        # Start new computation thread
-        self.ev_computation_active = True
-        self.ev_computation_thread = threading.Thread(
-            target=self._ev_computation_worker,
-            args=(strategy_advisor, cards, hand_signature, generation),
-            daemon=True
-        )
-        self.ev_computation_thread.start()
-    
-    def _check_ev_computation_result(self, expected_hand_signature, expected_generation: int):
-        """
-        Check if EV computation has completed and return result
-        
-        Args:
-            expected_hand_signature: Expected hand signature to validate result
-            expected_generation: Expected computation generation to validate result
-            
-        Returns:
-            Dict with result data if ready, None otherwise
-        """
-        while not self.ev_computation_result_queue.empty():
-            try:
-                item = self.ev_computation_result_queue.get_nowait()
-                if item.get('generation') != expected_generation:
-                    continue
-                if item.get('type') == 'progress':
-                    self.ev_progress_phase = item.get('phase', self.ev_progress_phase)
-                    self.ev_progress_percent = item.get('percent', self.ev_progress_percent)
-                    continue
-
-                # Validate that result matches current hand
-                if item.get('hand_signature') == expected_hand_signature:
-                    self.ev_progress_percent = 100.0
-                    return item
-            except:
-                return None
-        return None
-    
-    def _render_ev_ranking_screen(self, game):
-        """Render card holding EV ranking screen with actual card images"""
-        # Get current hand and rankings
-        if game.state not in [GameState.INITIAL_DEAL, GameState.HOLDING] or not game.hands:
-            # Clear and render error message
-            self.screen.fill(self.colors.BG_DARK)
-            no_hand_text = pygame.font.Font(None, 36).render(
-                "No hand in progress. Deal cards to see EV rankings.",
-                True, self.colors.TEXT_WHITE
-            )
-            no_hand_rect = no_hand_text.get_rect(centerx=self.width // 2, centery=self.height // 2)
-            self.screen.blit(no_hand_text, no_hand_rect)
-            pygame.display.flip()
-            return
-        
-        # Get first hand cards
-        cards = game.hands[0].cards
-        
-        # Create a signature for the current hand to detect changes
-        hand_signature = tuple(str(card) for card in cards)
-        hand_changed = hand_signature != self.last_ev_hand_signature
-        
-        # If hand hasn't changed and we have cached results, just display them
-        if not hand_changed and self.ev_results_cache is not None:
-            # Simply blit the cached content (which already includes exit button) and flip
-            self.screen.blit(self.ev_results_cache, (0, 0))
-            # Ensure button rect is set for click detection (even with cached content)
-            # The EV button rect should be set from button_rects after rendering
-            if 'EV' in self.button_rects:
-                self.special_view_exit_rect = self.button_rects['EV']
-            else:
-                # Fallback: manually calculate button position (same as in _render_bottom_buttons)
-                button_width = 145
-                button_height = 60
-                button_gap = 10
-                button_y = self.height - 90
-                coin_width = 120
-                center_x = self.width // 2
-                num_left = 4  # Number of left buttons
-                left_buttons_width = num_left * button_width + (num_left - 1) * button_gap
-                left_start_x = center_x - coin_width // 2 - button_gap * 2 - left_buttons_width
-                # EV is the 3rd button (index 2) in the left group
-                button_x = left_start_x + 2 * (button_width + button_gap)
-                self.special_view_exit_rect = pygame.Rect(button_x, button_y, button_width, button_height)
-            pygame.display.flip()
-            return
-        
-        # Get strategy advisor
-        if not hasattr(game, 'strategy_advisor') or game.strategy_advisor is None:
-            # Clear and render error message
-            self.screen.fill(self.colors.BG_DARK)
-            error_text = pygame.font.Font(None, 36).render(
-                "Strategy advisor not initialized.",
-                True, self.colors.TEXT_RED
-            )
-            error_rect = error_text.get_rect(centerx=self.width // 2, centery=self.height // 2)
-            self.screen.blit(error_text, error_rect)
-            pygame.display.flip()
-            return
-        
-        # Hand changed - start new computation in background thread
-        if hand_changed:
-            self.ev_results_computed = False
-            self.last_ev_hand_signature = hand_signature
-            self._start_ev_computation(game.strategy_advisor, cards, hand_signature)
-
-        # Always poll queue first so progress messages update while worker is active.
-        result = self._check_ev_computation_result(hand_signature, self.ev_computation_generation)
-        
-        # Check if computation is still running
-        if self.ev_computation_active:
-            # Failsafe timeout: never allow infinite loading.
-            if (time.time() - self.ev_computation_started_at) > self.ev_computation_timeout_sec:
-                self._cancel_ev_computation()
-                self.screen.fill(self.colors.BG_DARK)
-                error_text = pygame.font.Font(None, 34).render(
-                    "EV computation timed out.",
-                    True, self.colors.TEXT_RED
-                )
-                error_rect = error_text.get_rect(centerx=self.width // 2, centery=self.height // 2 - 20)
-                self.screen.blit(error_text, error_rect)
-                retry_text = pygame.font.Font(None, 28).render(
-                    "Press EV again to retry.",
-                    True, self.colors.TEXT_YELLOW
-                )
-                retry_rect = retry_text.get_rect(centerx=self.width // 2, centery=self.height // 2 + 20)
-                self.screen.blit(retry_text, retry_rect)
-                pygame.display.flip()
-                return
-
-            # Show loading spinner and return (non-blocking - keeps UI responsive)
-            self.screen.fill(self.colors.BG_DARK)
-            self._render_loading_spinner("Computing optimal play...")
-            pygame.display.flip()
-            return  # EXIT EARLY - UI stays responsive!
-
-        if result is None and not self.ev_results_computed:
-            # Worker ended without a result: fail fast instead of spinning forever.
-            if not self.ev_computation_active:
-                self.screen.fill(self.colors.BG_DARK)
-                error_text = pygame.font.Font(None, 34).render(
-                    "EV computation did not return a result.",
-                    True, self.colors.TEXT_RED
-                )
-                error_rect = error_text.get_rect(centerx=self.width // 2, centery=self.height // 2 - 20)
-                self.screen.blit(error_text, error_rect)
-                retry_text = pygame.font.Font(None, 28).render(
-                    "Press EV again to retry.",
-                    True, self.colors.TEXT_YELLOW
-                )
-                retry_rect = retry_text.get_rect(centerx=self.width // 2, centery=self.height // 2 + 20)
-                self.screen.blit(retry_text, retry_rect)
-                pygame.display.flip()
-                return
-
-            self.screen.fill(self.colors.BG_DARK)
-            self._render_loading_spinner("Computing optimal play...")
-            pygame.display.flip()
-            return
-        
-        # Handle computation result
-        if result:
-            if result.get('success'):
-                rankings_data = result['data']
-                self.ev_results_computed = True
-            else:
-                # Error occurred
-                self.screen.fill(self.colors.BG_DARK)
-                error_text = pygame.font.Font(None, 32).render(
-                    f"Computation error: {result.get('error', 'Unknown')}",
-                    True, self.colors.TEXT_RED
-                )
-                error_rect = error_text.get_rect(centerx=self.width // 2, centery=self.height // 2)
-                self.screen.blit(error_text, error_rect)
-                pygame.display.flip()
-                return
-        elif self.ev_results_computed:
-            # Use cached results (from strategy_advisor's internal cache)
-            rankings_data = game.strategy_advisor.get_hold_rankings(cards)
-        else:
-            # Should not reach here, but handle gracefully
-            self.screen.fill(self.colors.BG_DARK)
-            self._render_loading_spinner("Computing optimal play...")
-            pygame.display.flip()
-            return
-        
-        # Extract data from rankings
-        top_holds = rankings_data.get('top_5_holds', [])
-        expected_hand_return = rankings_data.get(
-            'expected_hand_return',
-            rankings_data.get('expected_session_profit', 0.0)
-        )
-        bet_amount = rankings_data.get('bet_amount', 1)
-        optimal_hand_frequencies = rankings_data.get('optimal_hand_frequencies', {})
-        optimal_hand_odds = rankings_data.get('optimal_hand_odds', {})
-        
-        # Clear screen and render content to keep on display
-        self.screen.fill(self.colors.BG_DARK)
-        
-        # Header
-        title_y = 20
-        title_font = pygame.font.Font(None, 56)
-        title_text = title_font.render("EV CARD RANKINGS", True, self.colors.TEXT_YELLOW)
-        title_rect = title_text.get_rect(centerx=self.width // 2, top=title_y)
-        self.screen.blit(title_text, title_rect)
-        
-        # Layout: Side-by-side (left optimal play, right top 5 holds)
-        left_col_x = 20
-        right_col_x = self.width // 2 + 20
-        col_width = (self.width - 60) // 2
-        
-        # Card sizing - ENLARGED for better visibility
-        card_width = 90
-        card_height = 130
-        card_spacing = 8
-        
-        # ===== LEFT COLUMN: OPTIMAL PLAY INFO =====
-        optimal_hold = top_holds[0] if top_holds else None
-        
-        # Title
-        title_font = pygame.font.Font(None, 48)
-        title_text = title_font.render("EXPECTED HAND RETURN", True, self.colors.TEXT_YELLOW)
-        self.screen.blit(title_text, (left_col_x, 100))
-        
-        # Expected Profit (large, prominent)
-        profit_large_font = pygame.font.Font(None, 64)
-        profit_large = profit_large_font.render(f"{expected_hand_return:.2f}", True, self.colors.WIN_GREEN)
-        self.screen.blit(profit_large, (left_col_x, 155))
-        
-        profit_label_font = pygame.font.Font(None, 28)
-        profit_label = profit_label_font.render("Credits Expected", True, (180, 180, 180))
-        self.screen.blit(profit_label, (left_col_x, 230))
-        
-        # Optimal play section
-        if optimal_hold:
-            optimal_y = 290
-            optimal_title = pygame.font.Font(None, 38).render("OPTIMAL PLAY:", True, self.colors.WIN_GREEN)
-            self.screen.blit(optimal_title, (left_col_x, optimal_y))
-            
-            # Display optimal hold cards
-            held_cards = optimal_hold['held_cards']
-            card_y = optimal_y + 50
-            
-            if not held_cards:
-                draw_all_text = pygame.font.Font(None, 36).render("DRAW ALL 5 CARDS", True, (200, 180, 0))
-                self.screen.blit(draw_all_text, (left_col_x, card_y))
-            else:
-                card_x = left_col_x
-                for card in held_cards:
-                    card_image = self._get_card_face_image(card, card_width, card_height, game.variant)
-                    if card_image:
-                        self.screen.blit(card_image, (card_x, card_y))
-                        card_x += card_width + card_spacing
-                    else:
-                        fallback_text = pygame.font.Font(None, 32).render(f"{card.rank}", True, card.color)
-                        self.screen.blit(fallback_text, (card_x, card_y + 40))
-                        card_x += card_width + card_spacing
-            
-            # EV for optimal play
-            ev_display_font = pygame.font.Font(None, 42)
-            ev_text = ev_display_font.render(f"EV: {optimal_hold['ev']:.3f}", True, self.colors.WIN_GREEN)
-            self.screen.blit(ev_text, (left_col_x, card_y + 145))
-
-            likely_outcomes_bottom_y = card_y + 185
-            
-            # Hand frequency distribution
-            if optimal_hand_frequencies:
-                freq_title = pygame.font.Font(None, 32).render("LIKELY OUTCOMES:", True, self.colors.TEXT_YELLOW)
-                self.screen.blit(freq_title, (left_col_x, card_y + 195))
-                
-                small_font = pygame.font.Font(None, 26)
-                sorted_hands = sorted(optimal_hand_frequencies.items(), key=lambda x: x[1], reverse=True)
-                
-                freq_y = card_y + 235
-                # Use all available vertical space for likely outcomes.
-                bottom_reserved = 150  # Bottom button bar and margin
-                available_for_outcomes = (self.height - bottom_reserved) - freq_y
-                if available_for_outcomes < 0:
-                    max_outcomes = 0
-                else:
-                    max_outcomes = min(len(sorted_hands), (available_for_outcomes // 35) + 1)
-
-                for hand_name, freq_percent in sorted_hands[:max_outcomes]:
-                    # Get "1 in X" format from odds dict
-                    odds = optimal_hand_odds.get(hand_name, 0)
-                    if odds > 0:
-                        hand_text = f"{hand_name}: 1 in {odds}"
-                    else:
-                        hand_text = f"{hand_name}: {freq_percent:.1f}%"
-                    freq_text = small_font.render(hand_text, True, (220, 220, 220))
-                    self.screen.blit(freq_text, (left_col_x, freq_y))
-                    freq_y += 35
-
-                likely_outcomes_bottom_y = freq_y
-        
-        # ===== RIGHT COLUMN: TOP 5 HOLDS RANKING =====
-        right_title = pygame.font.Font(None, 42).render("TOP HOLDS RANKED", True, self.colors.TEXT_YELLOW)
-        self.screen.blit(right_title, (right_col_x, 100))
-        
-        # Compact display for top 5
-        ranking_y = 170
-        line_spacing = 160
-        small_card_width = 65
-        small_card_height = 95
-        
-        for idx, hold_info in enumerate(top_holds[:5], 1):
-            # Background highlight for #1
-            if idx == 1:
-                highlight_rect = pygame.Rect(right_col_x - 5, ranking_y - 5, col_width - 10, 140)
-                pygame.draw.rect(self.screen, (50, 100, 50), highlight_rect, border_radius=4)
-            
-            rank_font = pygame.font.Font(None, 40)
-            rank_color = self.colors.WIN_GREEN if idx == 1 else self.colors.TEXT_YELLOW
-            rank_text = rank_font.render(f"#{idx}", True, rank_color)
-            self.screen.blit(rank_text, (right_col_x, ranking_y))
-            
-            # Cards in compact format
-            held_cards = hold_info['held_cards']
-            card_x = right_col_x + 90
-            
-            if not held_cards:
-                draw_text = pygame.font.Font(None, 28).render("DRAW ALL", True, (180, 180, 180))
-                self.screen.blit(draw_text, (card_x, ranking_y + 20))
-            else:
-                for card in held_cards:
-                    card_image = self._get_card_face_image(card, small_card_width, small_card_height, game.variant)
-                    if card_image:
-                        self.screen.blit(card_image, (card_x, ranking_y))
-                        card_x += small_card_width + 3
-            
-            # EV value - positioned to the right with enough space for 5 cards
-            ev_val = hold_info['ev']
-            ev_color = self.colors.WIN_GREEN if ev_val > 0.5 else self.colors.TEXT_WHITE if ev_val > 0.2 else (200, 200, 0)
-            ev_font = pygame.font.Font(None, 32)
-            ev_text = ev_font.render(f"EV: {ev_val:.3f}", True, ev_color)
-            # 5 cards * 65px + 4 gaps * 3px = 325 + 12 = 337px, add margin
-            self.screen.blit(ev_text, (right_col_x + 450, ranking_y + 30))
-            
-            ranking_y += line_spacing
-        
-        # Render bottom bar buttons for navigation back to game
-        self._render_bottom_buttons(game)
-        
-        # Set special_view_exit_rect to the EV button rect for click detection
-        if 'EV' in self.button_rects:
-            self.special_view_exit_rect = self.button_rects['EV']
-        
-        # Cache the rendered content for this hand
-        self.ev_results_cache = self.screen.copy()
-        
-        # Display the final result
-        pygame.display.flip()
-    
     def _render_paytable_exit_button(self, game):
         """Render exit/back button for paytable views"""
         button_width = 160
@@ -3527,18 +2949,8 @@ class ArcadeRenderer(ClickHandlerMixin):
         self.screen.blit(back_text, back_text_rect)
 
     def is_special_view_exit_clicked(self, pos: Tuple) -> bool:
-        """Return True if a special-view exit control (BACK/CANCEL) was clicked."""
-        if not (self.special_view_exit_rect and self.special_view_exit_rect.collidepoint(pos)):
-            return False
-
-        # Debounce repeated CANCEL taps while EV computation is shutting down.
-        if self.view_mode == 'EV' and self.ev_computation_active:
-            now = time.monotonic()
-            if (now - self.ev_cancel_last_click_at) < self.ev_cancel_click_debounce_sec:
-                return False
-            self.ev_cancel_last_click_at = now
-
-        return True
+        """Return True if a special-view BACK control was clicked."""
+        return bool(self.special_view_exit_rect and self.special_view_exit_rect.collidepoint(pos))
     
     # ========================================================================
     # EDUCATIONAL OVERLAYS - Paytable Viewer and Tutorial

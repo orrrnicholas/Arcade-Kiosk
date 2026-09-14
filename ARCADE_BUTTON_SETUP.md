@@ -23,9 +23,16 @@ Your arcade cabinet is now fully ready for physical button navigation! Here's wh
 ### 2. **Menu Navigation** (`display/menu.py`)
 
 Added complete button-based menu navigation:
-- Navigate between sidebar (variants), center (games), and bottom (denominations)
+- Navigate between sidebar (variants), center (games), denominations, and bottom control buttons
 - Focus indicators show which section/item is selected
 - SELECT button starts the game with current selection
+- ATM, RetroPie/Exit, Stats, and Resume are reachable from the denomination row
+
+In-game video poker controls also support joystick focus:
+- LEFT/RIGHT (or UP/DOWN) moves across enabled bottom controls
+- Disabled controls are skipped automatically
+- SELECT activates the focused control, including denomination changes
+- PAYS and HELP retain controller navigation and can be closed with SELECT or BACK
 
 **Methods Added:**
 - `handle_navigation(action)` - Navigation control
@@ -147,46 +154,40 @@ Instead of separate buttons for navigation, you can use a single joystick:
 USB Joystick Connection:
 - Plug USB joystick into Raspberry Pi
 - D-Pad or Left Stick: Navigation
-- A Button: Select
-- B Button: Back
-- Y Button: Bet One
-- LB: Max Bet
-- Right Stick Press: Cashout
+- A / DRAW Button: Deal/Draw directly
+- B / BACK Button: Back
+- X / BET ONE Button: Bet One
+- Y / MAX BET Button: Max Bet
+- START / SELECT Button: Start in RetroPie, select focused controls in the kiosk
+- HOLD 5: temporary RetroPie Select/Hotkey
+- Optional CASHOUT / HOTKEY button: permanent RetroPie Select/Hotkey and kiosk Cashout
 - Buttons 1-5 on arcade button encoder: Hold cards
 ```
 
 ## Physical Button Layout (Recommended)
 
-Compact joystick build:
+Current photographed panel (player standing at the bottom):
 
 ```
-Navigation Pad (top left):     Game Buttons (right):
-    ↑                          H5
-← ↓ →                          H4
-                               H3
-                               H2
-                               H1
-
-Controls (bottom center-left):
-      BET1  MAXBET  ACTION
-                BACK
+ [JOYSTICK]       [H1] [H2] [H3] [H4] [H5]       [BET/X] [MAX/Y] [SELECT/START]
+                                                        [BACK/B] [DRAW/A]
 ```
 
-`ACTION` handles menu select and in-game deal/draw.
+`DRAW/A` always deals or draws in active gameplay; no joystick focus step is required.
+`SELECT/START` activates the control highlighted by the joystick.
 `BACK` handles cancel/back, and when the game is idle it opens `MENU` or `CASH OUT`.
+Until the sixth right-side button is installed, map `HOLD 5` to RetroPie Select
+and Hotkey Enable and use `HOLD 5 + SELECT/START` to exit emulator games.
 
-Total: `9 buttons + joystick`
-
-Optional deluxe build:
-- Add dedicated `SELECT` and `DEAL/DRAW`
-- Add dedicated `CASHOUT`
-- Total: `11 buttons + joystick`
+Add the sixth right-side button slightly separated from the action cluster and
+label it `CASHOUT / HOTKEY`. Wire it as controller button `10`. It is Cashout
+in Arcade Kiosk and Select/Hotkey in RetroPie, so no future software change is required.
 
 ## Performance on Raspberry Pi
 
 ✓ **Button Response**: Sub-millisecond latency
 ✓ **CPU Impact**: Negligible (hardware interrupts)
-✓ **Compatibility**: Works with any USB keyboard encoder
+✓ **Compatibility**: Works with Pygame-compatible USB game-controller encoders
 ✓ **Reliability**: Proven arcade-grade construction
 
 ## What's Fully Supported
@@ -201,7 +202,7 @@ Optional deluxe build:
 - [x] Touchscreen clicking (alternative input)
 - [x] Keyboard simulation (for PC testing)
 - [x] Joystick support (automatic detection)
-- [x] GPIO support for direct button wiring
+- [ ] GPIO support for direct button wiring
 - [x] USB encoder support (recommended)
 
 ## Quick Deploy Checklist

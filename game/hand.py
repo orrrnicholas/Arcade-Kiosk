@@ -285,7 +285,7 @@ class DeucesWildEvaluator(HandEvaluator):
             return non_wild_result
 
         # Fast-path classification for 1-3 wild cards. Brute-forcing replacement cards
-        # explodes combinatorially and can stall EV ranking screens.
+        # explodes combinatorially and can stall exhaustive hand analysis.
         hand_name, details = DeucesWildEvaluator._evaluate_with_wilds(non_wild, wild_count)
 
         result = (hand_name, details)

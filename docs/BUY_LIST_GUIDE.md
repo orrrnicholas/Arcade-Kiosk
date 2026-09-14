@@ -5,13 +5,14 @@ This guide is a purchase-first checklist for your current program and controls.
 ## Recommended Build (Best First Purchase)
 
 Use this configuration first:
-- `9 buttons + 1 joystick + 1 USB encoder`
+- `10 installed buttons + 1 joystick + 1 USB game-controller encoder`
+- `1 additional utility button` when available
 
 Why this is best:
-- Covers full kiosk play with a compact control panel.
-- Reuses `SELECT` as the in-game `DEAL/DRAW` button.
-- Reuses `BACK` as a shared service button that opens `MENU` or `CASH OUT` when the game is idle.
-- Keeps panel complexity meaningfully lower than the older 11-button layout.
+- Matches the photographed panel: five Hold buttons and five right-side buttons.
+- Keeps `DEAL/DRAW` and `SELECT` on separate buttons.
+- Gives RetroPie dedicated A, B, X, Y, and Start controls immediately.
+- Uses Hold 5 temporarily for RetroPie Select/Hotkey until the utility button is added.
 
 ## Controls Required By This Program
 
@@ -19,26 +20,28 @@ Why this is best:
 - `HOLD 1` to `HOLD 5` (5 buttons)
 - `BET ONE` (1 button)
 - `MAX BET` (1 button)
-- `ACTION / SELECT / DEAL-DRAW` (1 button)
+- `DEAL/DRAW / RETROPIE A` (1 button)
+- `SELECT / RETROPIE START` (1 button)
 - `BACK / SERVICE` (1 button)
+- `CASHOUT / RETROPIE HOTKEY` (1 optional button)
 - `NAV UP/DOWN/LEFT/RIGHT` (joystick directions)
 
-### Compact Total Count
-- With joystick: `9 buttons + 1 joystick`
+### Current Total Count
+- With joystick: `10 buttons + 1 joystick`
 
-### Deluxe Total Count
-If you want dedicated physical controls instead of shared controls:
-- With joystick: `11 buttons + 1 joystick`
-- Without joystick: `15 buttons`
+### Finished Total Count
+- With the separate Cashout/Hotkey utility button: `11 buttons + 1 joystick`
+- The optional button is Cashout in Arcade Kiosk and becomes Select/Hotkey in RetroPie.
 
 ## Buy List (Joystick Build)
 
 ### Required Parts
 - `1x USB arcade encoder` (zero-delay style or known brand encoder)
 - `1x Joystick` (ball-top or bat-top; include restrictor gate)
-- `9x Arcade pushbuttons, 30mm`
+- `10x installed arcade pushbuttons, 30mm`
+- `1x additional 24mm or 30mm utility button` when available
 - `1x 5-pin joystick harness` (if joystick supports JST harness)
-- `9x 2.8mm quick-disconnect wire pairs` (or full pre-crimp harness)
+- `11x 2.8mm quick-disconnect wire pairs` (or full pre-crimp harness)
 - `1x USB A-B or USB A-micro cable` (depends on encoder)
 
 ### Strongly Recommended Extras
@@ -73,7 +76,7 @@ If you want dedicated physical controls instead of shared controls:
 - iPac-class encoder + Sanwa/Seimitsu/IL/Happ components
 - Best feel and durability
 
-## Panel Layout (Joystick + 9 Buttons)
+## Current Panel Layout (Joystick + 10 Buttons)
 
 Use this compact layout as the starting point:
 
@@ -82,23 +85,22 @@ Top view (player standing at bottom)
 
 +---------------------------------------------------------------+
 |                                                               |
-|   [ JOYSTICK ]              [HOLD1] [HOLD2] [HOLD3] [HOLD4] [HOLD5] |
+| [JOYSTICK]       [H1] [H2] [H3] [H4] [H5]      [BET/X] [MAX/Y] [SELECT/START] |
 |                                                               |
-|                                 [BET1] [MAX] [ACTION]         |
-|                                                               |
-|                                        [BACK]                 |
+|                                                   [BACK/B] [DRAW/A]         |
 |                                                               |
 +---------------------------------------------------------------+
 
 Legend:
 HOLD1..HOLD5 = card hold buttons
-BET1 = bet one
-MAX = max bet and auto-deal
-ACTION = select in menus and deal/draw in game
-BACK = back/cancel, and in idle opens MENU or CASH OUT
+BET/X = Bet One in the kiosk, X in RetroPie
+MAX/Y = Max Bet in the kiosk, Y in RetroPie
+SELECT/START = select focused controls in the kiosk, Start in RetroPie
+DRAW/A = deal/draw directly in the kiosk, A in RetroPie
+BACK/B = back/service in the kiosk, B in RetroPie
 ```
 
-## Optional Deluxe Layout (Joystick + 11 Buttons)
+## Finished Layout (Joystick + 11 Buttons)
 
 If you prefer dedicated buttons for everything:
 
@@ -107,11 +109,10 @@ Top view (player standing at bottom)
 
 +----------------------------------------------------------------+
 |                                                                |
-|   [ JOYSTICK ]                 [HOLD1] [HOLD2] [HOLD3] [HOLD4] [HOLD5] |
+| [JOYSTICK]       [H1] [H2] [H3] [H4] [H5]      [BET/X] [MAX/Y] [SELECT/START] |
 |                                                                |
-|                             [BET1] [MAX] [DEAL] [CASH]         |
-|                                                                |
-|                                   [SELECT] [BACK]              |
+|                                                   [BACK/B] [DRAW/A]         |
+|                                                        [CASHOUT/HOTKEY]     |
 |                                                                |
 +----------------------------------------------------------------+
 ```
@@ -145,7 +146,9 @@ Example mapping to encoder inputs:
 - HOLD5  -> K5
 - BET1   -> KB
 - MAX    -> KM
-- ACTION -> Enter
+- DRAW -> dedicated controller button 7
+- SELECT -> Enter
+- CASHOUT -> C
 - BACK   -> Esc
 - JOY UP/DOWN/LEFT/RIGHT -> Arrow keys
 ```
@@ -154,15 +157,17 @@ Example mapping to encoder inputs:
 
 Map your encoder outputs to these keys so they match your compact cabinet behavior:
 - Joystick directions -> `Arrow keys`
-- `ACTION` -> `Enter`
+- `DRAW` -> the encoder input configured as controller button `7`
+- `SELECT` -> `Enter`
 - `BACK` -> `Esc`
 - `HOLD1..HOLD5` -> `1 2 3 4 5`
 - `BET ONE` -> `B`
 - `MAX BET` -> `M`
-
-Optional deluxe mappings if you buy more buttons:
-- `DEAL/DRAW` -> `D`
 - `CASHOUT` -> `C`
+
+For a game-controller encoder, use controller numbers `0-9` for the current
+panel and reserve `10` for the future utility button. Keyboard-style encoder
+labels vary, so verify every input with `python tools/controller_probe.py`.
 
 ## Drill Template Guidance
 
@@ -172,7 +177,7 @@ Optional deluxe mappings if you buy more buttons:
 
 ## Pre-Purchase Checklist
 
-- Confirm you want the compact joystick build (`9 buttons + joystick`) or the deluxe build (`11 buttons + joystick`).
+- Confirm the current `10 buttons + joystick` and planned `11 buttons + joystick` locations.
 - Confirm button diameter and panel thickness compatibility.
 - Confirm encoder supports keyboard key mapping.
 - Confirm you have enough quick-disconnect wires and daisy-chain ground.
@@ -182,8 +187,11 @@ Optional deluxe mappings if you buy more buttons:
 
 For this project, buy:
 - `1 joystick`
-- `9 x 30mm buttons`
+- `10 installed 30mm buttons`
+- `1 additional 24mm or 30mm Cashout/Hotkey utility button`
 - `1 USB encoder`
 - `wiring harness + 2 spare buttons`
 
-That gives you full kiosk coverage with a compact panel and the easiest first build.
+The ten installed buttons provide full kiosk coverage now. The additional
+utility button completes the conventional RetroPie Start/Select pair without
+taking over Hold 5.

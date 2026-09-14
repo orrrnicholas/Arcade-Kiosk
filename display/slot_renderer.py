@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import os
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 import pygame
 
@@ -13,6 +13,7 @@ from display.text_styles import render_credits_win_display
 from display.format_utils import format_denomination_label, normalize_denom_id
 from display.image_loader import ImageLoader
 from display.click_handler_mixin import ClickHandlerMixin
+from game.poker_game import GameState
 
 
 class SlotRenderer(ClickHandlerMixin):
@@ -29,6 +30,7 @@ class SlotRenderer(ClickHandlerMixin):
         "BLACK7": ("black_7.png", "seven.png", "red_7.png"),
         "DOUBLE_DIAMOND": ("double_diamond.png", "double-diamond.png"),
         "PINBALL": ("pinball.png", "pinball_logo.png"),
+        "TOP_DOLLAR": ("top_dollar.png", "double_top_dollar.png"),
         # Black Stallion symbols
         "LEMON": ("lemon.png",),
         "ORANGE": ("orange.png",),
@@ -84,6 +86,7 @@ class SlotRenderer(ClickHandlerMixin):
 
         self.view_mode = "GAME"
         self.disabled_button_keys: set[str] = set()
+        self.focused_control_key = "DEAL DRAW"
         self.speed_idx = 1
 
         self.button_rects: Dict[str, pygame.Rect] = {}
@@ -123,9 +126,6 @@ class SlotRenderer(ClickHandlerMixin):
         self._advanced = viewer
 
     def set_paytable_viewer(self, _viewer) -> None:
-        """Compatibility no-op."""
-
-    def clear_ev_cache(self) -> None:
         """Compatibility no-op."""
 
     def handle_paytable_input(self, _key) -> None:
@@ -177,6 +177,10 @@ class SlotRenderer(ClickHandlerMixin):
             self.screen.blit(win_text, win_rect)
 
     def _render_bonus_mode(self, game) -> None:
+        if str(getattr(game, "variant", "")).lower() == "double top dollar":
+            self._render_top_dollar_bonus(game)
+            return
+
         board = self._get_bonus_board_rect()
 
         used_board_asset = self._render_bonus_board_background(board)
@@ -194,6 +198,151 @@ class SlotRenderer(ClickHandlerMixin):
         self._render_bonus_status(game, board)
         self._render_bonus_ball(game, board)
         self._render_bonus_board_overlay(board)
+
+    def _render_top_dollar_bonus(self, game) -> None:
+        """Render the physical-style credit and multiplier lamp panel."""
+        board = pygame.Rect(0, 0, self.width, self.height - self.bottom_bar_height)
+        self.screen.fill((33, 10, 20))
+
+        panel = board.inflate(-max(16, int(self.width * 0.05)), -8)
+        pygame.draw.rect(self.screen, (59, 15, 27), panel, border_radius=6)
+        pygame.draw.rect(self.screen, (194, 145, 53), panel, width=4, border_radius=6)
+        for y in range(panel.top + 8, panel.bottom - 8, 20):
+            pygame.draw.line(self.screen, (71, 20, 35), (panel.left + 6, y), (panel.right - 6, y), 1)
+
+        title_font = pygame.font.Font(None, max(31, min(58, int(board.height * 0.13))))
+        title_shadow = title_font.render("DOUBLE TOP DOLLAR", True, (34, 5, 12))
+        title = title_font.render("DOUBLE TOP DOLLAR", True, (244, 216, 93))
+        title_rect = title.get_rect(centerx=board.centerx, top=7)
+        self.screen.blit(title_shadow, title_rect.move(2, 3))
+        self.screen.blit(title, title_rect)
+
+        lamp_values = tuple(getattr(game, "BONUS_CREDIT_LAMPS", (1000, 5, 20, 10, 50, 10, 5, 20, 100, 50)))
+        lit_credit_mask = int(getattr(game, "bonus_lit_credit_mask", 0))
+        multiplier_mask = int(getattr(game, "bonus_lit_multiplier_mask", 0))
+        reveal_active = not bool(getattr(game, "bonus_offer_pending", False))
+        reveal_stage = str(getattr(game, "_bonus_phase", ""))
+        pulse = 0.78 + 0.22 * math.sin(pygame.time.get_ticks() * 0.016) if not reveal_active else 1.0
+
+        matrix_top = title_rect.bottom + 2
+        meter_height = 32
+        matrix_bottom = board.bottom - meter_height - 8
+        matrix_height = max(190, matrix_bottom - matrix_top)
+        center_x = board.centerx
+        spread_x = min(int(panel.width * 0.28), 215)
+        middle_spread = min(int(panel.width * 0.18), 145)
+        lamp_width = min(128, max(76, int(panel.width * 0.17)))
+        lamp_height = min(52, max(34, int(matrix_height * 0.19)))
+
+        positions = (
+            (center_x, matrix_top + int(matrix_height * 0.08)),
+            (center_x - middle_spread, matrix_top + int(matrix_height * 0.32)),
+            (center_x, matrix_top + int(matrix_height * 0.30)),
+            (center_x + middle_spread, matrix_top + int(matrix_height * 0.32)),
+            (center_x - spread_x, matrix_top + int(matrix_height * 0.56)),
+            (center_x, matrix_top + int(matrix_height * 0.54)),
+            (center_x + spread_x, matrix_top + int(matrix_height * 0.56)),
+            (center_x - middle_spread, matrix_top + int(matrix_height * 0.79)),
+            (center_x + middle_spread, matrix_top + int(matrix_height * 0.79)),
+            (center_x, matrix_top + int(matrix_height * 0.89)),
+        )
+
+        multiplier_size = max(40, min(62, int(matrix_height * 0.23)))
+        multiplier_y = matrix_top + int(matrix_height * 0.10)
+        self._render_top_dollar_multiplier(
+            (center_x - spread_x, multiplier_y), multiplier_size, bool(multiplier_mask & 1), pulse
+        )
+        self._render_top_dollar_multiplier(
+            (center_x + spread_x, multiplier_y), multiplier_size, bool(multiplier_mask & 2), pulse
+        )
+
+        for index, (value, center) in enumerate(zip(lamp_values, positions)):
+            top_award = index == 0
+            width = int(lamp_width * 1.25) if top_award else lamp_width
+            height = int(lamp_height * 1.12) if top_award else lamp_height
+            self._render_top_dollar_credit_lamp(
+                value, center, (width, height), bool(lit_credit_mask & (1 << index)), pulse, top_award
+            )
+
+        offers_left = max(0, int(getattr(game, "MAX_BONUS_OFFERS", 4)) - int(getattr(game, "bonus_offer_number", 1)))
+        current_offer = int(getattr(game, "bonus_current_offer", 0))
+        meter_width = min(490, panel.width * 2 // 3)
+        meter = pygame.Rect(center_x - meter_width // 2, board.bottom - meter_height - 4, meter_width, meter_height)
+        pygame.draw.rect(self.screen, (4, 23, 25), meter, border_radius=4)
+        pygame.draw.rect(self.screen, (79, 190, 181), meter, width=2, border_radius=4)
+        meter_font = pygame.font.Font(None, max(20, int(meter.height * 0.8)))
+        base_offer = int(getattr(game, "bonus_base_offer", 0))
+        if reveal_stage == "credit_reveal":
+            offer_text = "CREDIT TOTAL  ---"
+        elif reveal_stage == "multiplier_reveal":
+            offer_text = f"CREDIT TOTAL  {base_offer}"
+        else:
+            multiplier = 2 ** int(multiplier_mask.bit_count())
+            if multiplier > 1:
+                offer_text = f"OFFER  {base_offer} x{multiplier} = {current_offer}"
+            else:
+                offer_text = f"CURRENT OFFER  {current_offer}"
+        left_text = f"OFFERS LEFT  {offers_left}"
+        self.screen.blit(meter_font.render(offer_text, True, (83, 255, 218)), (meter.left + 12, meter.top + 5))
+        right_surface = meter_font.render(left_text, True, (83, 255, 218))
+        self.screen.blit(right_surface, right_surface.get_rect(right=meter.right - 12, top=meter.top + 5))
+
+    def _render_top_dollar_credit_lamp(
+        self,
+        value: int,
+        center: Tuple[int, int],
+        size: Tuple[int, int],
+        lit: bool,
+        pulse: float,
+        top_award: bool,
+    ) -> None:
+        rect = pygame.Rect(0, 0, *size)
+        rect.center = center
+        if lit:
+            glow = pygame.Surface((rect.width + 24, rect.height + 20), pygame.SRCALPHA)
+            pygame.draw.rect(glow, (255, 235, 117, int(125 * pulse)), glow.get_rect(), border_radius=9)
+            self.screen.blit(glow, glow.get_rect(center=center))
+
+        face_color = (251, 239, 182) if lit else (70, 45, 50)
+        border_color = (255, 207, 45) if lit else (104, 67, 59)
+        pygame.draw.rect(self.screen, (23, 8, 13), rect.move(4, 5), border_radius=4)
+        pygame.draw.rect(self.screen, face_color, rect, border_radius=4)
+        pygame.draw.rect(self.screen, border_color, rect, width=3, border_radius=4)
+
+        font_size = max(24, int(rect.height * (0.74 if top_award else 0.68)))
+        value_font = pygame.font.Font(None, font_size)
+        text_color = (139, 24, 39) if lit else (106, 77, 80)
+        value_surface = value_font.render(str(value), True, text_color)
+        value_y = rect.centery - (3 if rect.height >= 44 else 0)
+        self.screen.blit(value_surface, value_surface.get_rect(center=(rect.centerx, value_y)))
+
+        if rect.height >= 44:
+            label_font = pygame.font.Font(None, 14)
+            label_color = (35, 57, 64) if lit else (75, 66, 68)
+            label = label_font.render("CREDITS", True, label_color)
+            self.screen.blit(label, label.get_rect(centerx=rect.centerx, bottom=rect.bottom - 2))
+
+    def _render_top_dollar_multiplier(
+        self,
+        center: Tuple[int, int],
+        size: int,
+        lit: bool,
+        pulse: float,
+    ) -> None:
+        diamond = pygame.Surface((size, size), pygame.SRCALPHA)
+        points = ((size // 2, 1), (size - 2, size // 2), (size // 2, size - 2), (1, size // 2))
+        fill = (247, 207, 61) if lit else (57, 47, 67)
+        rim = (255, 244, 156) if lit else (109, 82, 82)
+        if lit:
+            glow = pygame.Surface((size + 24, size + 24), pygame.SRCALPHA)
+            pygame.draw.circle(glow, (255, 222, 61, int(130 * pulse)), glow.get_rect().center, size // 2 + 10)
+            self.screen.blit(glow, glow.get_rect(center=center))
+        pygame.draw.polygon(diamond, fill, points)
+        pygame.draw.polygon(diamond, rim, points, 3)
+        font = pygame.font.Font(None, max(28, int(size * 0.62)))
+        text = font.render("2x", True, (194, 29, 48) if lit else (116, 91, 104))
+        diamond.blit(text, text.get_rect(center=diamond.get_rect().center))
+        self.screen.blit(diamond, diamond.get_rect(center=center))
 
     def _get_bonus_board_rect(self) -> pygame.Rect:
         base_w, base_h = self.BONUS_BOARD_BASE_SIZE
@@ -674,6 +823,38 @@ class SlotRenderer(ClickHandlerMixin):
         padded_height = max(20, reel_rect.height - 32)
         image = self._load_slot_symbol_image(symbol, padded_width, padded_height)
         if image is None:
+            if symbol == "TOP_DOLLAR":
+                emblem_size = min(reel_rect.width - 40, reel_rect.height - 18)
+                emblem = pygame.Surface((emblem_size, emblem_size), pygame.SRCALPHA)
+                center = emblem_size // 2
+                outer = ((center, 2), (emblem_size - 2, center), (center, emblem_size - 2), (2, center))
+                inner_margin = max(8, emblem_size // 12)
+                inner = (
+                    (center, inner_margin),
+                    (emblem_size - inner_margin, center),
+                    (center, emblem_size - inner_margin),
+                    (inner_margin, center),
+                )
+                pygame.draw.polygon(emblem, (242, 173, 61), outer)
+                pygame.draw.polygon(emblem, (116, 25, 31), outer, 5)
+                pygame.draw.polygon(emblem, (255, 221, 111), inner)
+                pygame.draw.polygon(emblem, (202, 47, 45), inner, 4)
+
+                banner_height = max(38, int(emblem_size / 3.5))
+                banner = pygame.Rect(5, center - banner_height // 2, emblem_size - 10, banner_height)
+                pygame.draw.rect(emblem, (249, 207, 102), banner, border_radius=4)
+                pygame.draw.rect(emblem, (151, 31, 34), banner, width=3, border_radius=4)
+                dollar_font = pygame.font.Font(None, max(38, emblem_size // 2))
+                dollar = dollar_font.render("$", True, (190, 40, 39))
+                emblem.blit(dollar, dollar.get_rect(center=(center, center)))
+
+                word_font = pygame.font.Font(None, max(16, emblem_size // 7))
+                top = word_font.render("TOP DOLLAR", True, (139, 28, 31))
+                double = word_font.render("DOUBLE", True, (139, 28, 31))
+                emblem.blit(top, top.get_rect(center=(center, max(15, center // 2))))
+                emblem.blit(double, double.get_rect(center=(center, emblem_size - max(15, center // 2))))
+                self.screen.blit(emblem, emblem.get_rect(center=reel_rect.center))
+                return True
             return False
 
         image_rect = image.get_rect(center=reel_rect.center)
@@ -721,7 +902,9 @@ class SlotRenderer(ClickHandlerMixin):
     def _format_symbol_display(self, symbol: str) -> str:
         """Format symbol for display on reels."""
         symbol_map = {
+            "BLANK": "",
             "PINBALL": "PINBALL",
+            "TOP_DOLLAR": "TOP DOLLAR",
             "DOUBLE_DIAMOND": "DOUBLE\nDIAMOND",
             "SEVEN": "7",
             "RED7": "RED 7",
@@ -746,6 +929,12 @@ class SlotRenderer(ClickHandlerMixin):
 
     def _render_payline(self, game) -> None:
         """Render winning paylines with blinking animation that cycles through lines."""
+        # The 3-reel Pinball game always plays the center row, so keep its
+        # selected payline visible even when there is no win.
+        num_reels = len(game.reels) if hasattr(game, 'reels') else 3
+        if num_reels == 3:
+            self._render_3_reel_payline(game, 1, color=(0, 0, 0))
+
         # Only show paylines if there are winners and game is not animating
         if not hasattr(game, 'winning_lines') or not game.winning_lines:
             self._payline_current_index = 0
@@ -793,21 +982,23 @@ class SlotRenderer(ClickHandlerMixin):
         if not self._payline_visible:
             return
         
-        # Detect if this is a 5-reel slot (like Black Stallion)
-        num_reels = len(game.reels) if hasattr(game, 'reels') else 3
-        
         if num_reels == 5:
             self._render_5_reel_payline(game, current_line_num)
         else:
             self._render_3_reel_payline(game, current_line_num)
     
-    def _render_3_reel_payline(self, game, line_num: int) -> None:
+    def _render_3_reel_payline(
+        self,
+        game,
+        line_num: int,
+        color: Tuple[int, int, int] = (255, 215, 0),
+    ) -> None:
         """Render payline for 3-reel slot (single center line)."""
         # For 3-reel slots, just draw the center horizontal line
         payline_y = 400  # Center of middle row
         pygame.draw.line(
             self.screen, 
-            (255, 215, 0),  # Gold color
+            color,
             (self.width // 2 - 520, payline_y), 
             (self.width // 2 + 520, payline_y), 
             6
@@ -916,6 +1107,9 @@ class SlotRenderer(ClickHandlerMixin):
         """Render full-screen paytable showing all payout information in professional casino style."""
         if str(getattr(game, "variant", "")).strip().lower() == "black stallion":
             self._render_black_stallion_pays_view(game)
+            return
+        if str(getattr(game, "variant", "")).strip().lower() == "double top dollar":
+            self._render_top_dollar_pays_view(game)
             return
 
         # Responsive title sizing based on screen
@@ -1068,6 +1262,43 @@ class SlotRenderer(ClickHandlerMixin):
                 text_rect = info_text.get_rect(centerx=info_panel_rect.centerx, 
                                               top=info_panel_rect.top + 8 + i * line_height)
                 self.screen.blit(info_text, text_rect)
+
+    def _render_top_dollar_pays_view(self, game) -> None:
+        title = self.font_large.render("DOUBLE TOP DOLLAR PAYTABLE", True, (247, 225, 150))
+        self.screen.blit(title, title.get_rect(centerx=self.width // 2, top=28))
+
+        rows = [
+            ("3 DOUBLE DIAMOND", 1000),
+            ("3 SEVEN", 100),
+            ("3 TRIPLE BAR", 40),
+            ("3 DOUBLE BAR", 20),
+            ("3 BAR", 10),
+            ("3 CHERRY", 10),
+            ("ANY 3 BARS", 5),
+            ("2 CHERRIES", 5),
+            ("1 CHERRY", 2),
+        ]
+        panel_width = min(860, self.width - 40)
+        panel = pygame.Rect(
+            self.width // 2 - panel_width // 2,
+            90,
+            panel_width,
+            self.height - self.bottom_bar_height - 110,
+        )
+        pygame.draw.rect(self.screen, (25, 73, 55), panel, border_radius=6)
+        pygame.draw.rect(self.screen, (218, 177, 73), panel, width=4, border_radius=6)
+
+        row_height = max(28, (panel.height - 90) // len(rows))
+        for index, (label, base_pay) in enumerate(rows):
+            y = panel.top + 22 + index * row_height
+            self.screen.blit(self.font_small.render(label, True, (245, 242, 221)), (panel.left + 32, y))
+            pay_text = f"{base_pay} / {base_pay * 2}"
+            pay = self.font_small.render(pay_text, True, (255, 218, 92))
+            self.screen.blit(pay, pay.get_rect(right=panel.right - 32, top=y))
+
+        rule = "TOP DOLLAR on reel 3 starts 4 offers | DEAL takes offer | BET ONE tries again"
+        rule_surface = self.font_small.render(rule, True, (239, 225, 184))
+        self.screen.blit(rule_surface, rule_surface.get_rect(centerx=panel.centerx, bottom=panel.bottom - 18))
 
     def _render_black_stallion_pays_view(self, game) -> None:
         """Render Black Stallion-specific paytable."""
@@ -1339,41 +1570,45 @@ class SlotRenderer(ClickHandlerMixin):
         self._render_denomination_coin(game)
 
         button_y = self.height - 90
-        button_width = 145
+        coin_width = 85
+        side_margin = 8
+        group_gap = 12
+        button_gap = 6 if self.width < 1200 else 10
+        right_group_space = self.width // 2 - coin_width // 2 - group_gap - side_margin
+        button_width = min(145, max(72, (right_group_space - button_gap * 3) // 4))
         button_height = 60
-        button_gap = 10
 
         deal_label = "DEAL"
-        if bool(getattr(game, "bonus_mode_active", False)):
+        bonus_offer_pending = bool(getattr(game, "bonus_offer_pending", False))
+        if bonus_offer_pending:
+            deal_label = "TAKE\nOFFER"
+        elif bool(getattr(game, "bonus_mode_active", False)):
             deal_label = "SHOOT" if bool(getattr(game, "bonus_waiting_for_shot", False)) else "DEAL"
 
         # Buttons change to BACK when in their respective views
         pays_label = "BACK" if self.view_mode == "PAYS" else "PAYS"
         help_label = "BACK" if self.view_mode == "HELP" else "HELP"
-        ev_label = "BACK" if self.view_mode == "EV" else "EV"
 
         left_buttons = [
             {"label": pays_label, "key": "PAYS"},
             {"label": help_label, "key": "HELP"},
-            {"label": ev_label, "key": "EV"},
             {"label": "MORE\nGAMES", "key": "MORE GAMES"},
         ]
         right_buttons = [
             {"label": "SPEED", "key": "SPEED", "special": "speed"},
             {"label": deal_label, "key": "DEAL DRAW"},
-            {"label": "BET\nONE", "key": "BET ONE"},
+            {"label": "TRY\nAGAIN" if bonus_offer_pending else "BET\nONE", "key": "BET ONE"},
             {"label": "BET\nMAX", "key": "BET MAX"},
         ]
 
         self.button_rects.clear()
         self.disabled_button_keys.clear()
 
-        coin_width = 120
         center_x = self.width // 2
 
         left_buttons_width = len(left_buttons) * button_width + (len(left_buttons) - 1) * button_gap
-        left_start_x = center_x - coin_width // 2 - button_gap * 2 - left_buttons_width
-        right_start_x = center_x + coin_width // 2 + button_gap * 2
+        left_start_x = center_x - coin_width // 2 - group_gap - left_buttons_width
+        right_start_x = center_x + coin_width // 2 + group_gap
 
         for idx, button in enumerate(left_buttons):
             x = left_start_x + idx * (button_width + button_gap)
@@ -1420,8 +1655,11 @@ class SlotRenderer(ClickHandlerMixin):
             denom_rect = denom_text.get_rect(center=coin_center)
             self.screen.blit(denom_text, denom_rect)
 
+        if self.focused_control_key == "DENOMINATION" and game.state == GameState.IDLE:
+            pygame.draw.circle(self.screen, (255, 255, 255), coin_center, coin_size // 2 + 4, 5)
+
         hint_font = pygame.font.Font(None, 18)
-        hint_text = hint_font.render("TAP TO CHANGE", True, (255, 255, 255))
+        hint_text = hint_font.render("SELECT TO CHANGE", True, (255, 255, 255))
         hint_rect = hint_text.get_rect(centerx=coin_center[0], top=coin_y + coin_size + 3)
         self.screen.blit(hint_text, hint_rect)
 
@@ -1448,25 +1686,35 @@ class SlotRenderer(ClickHandlerMixin):
             self.screen.blit(gray_surface, button_rect.topleft)
             text_color = (100, 100, 100)
 
+        if button_key == self.focused_control_key and not is_disabled:
+            pygame.draw.rect(self.screen, (255, 255, 255), button_rect.inflate(8, 8), width=5, border_radius=6)
+
         if button.get("special") == "speed":
             self._render_speed_button(button_rect)
             return
 
+        button_font = self.font_button_bold
+        if button_rect.width < 100:
+            button_font = pygame.font.Font(None, 24)
+
         if "\n" in button_label:
             line_one, line_two = button_label.split("\n", 1)
-            text_one = self.font_button_bold.render(line_one, True, text_color)
-            text_two = self.font_button_bold.render(line_two, True, text_color)
-            rect_one = text_one.get_rect(centerx=button_rect.centerx, top=button_rect.y + 10)
-            rect_two = text_two.get_rect(centerx=button_rect.centerx, top=button_rect.y + 34)
+            text_one = button_font.render(line_one, True, text_color)
+            text_two = button_font.render(line_two, True, text_color)
+            line_gap = max(18, button_font.get_linesize())
+            text_top = button_rect.centery - line_gap
+            rect_one = text_one.get_rect(centerx=button_rect.centerx, top=text_top)
+            rect_two = text_two.get_rect(centerx=button_rect.centerx, top=text_top + line_gap)
             self.screen.blit(text_one, rect_one)
             self.screen.blit(text_two, rect_two)
             return
 
-        text = self.font_button_bold.render(button_label, True, text_color)
+        text = button_font.render(button_label, True, text_color)
         self.screen.blit(text, text.get_rect(center=button_rect.center))
 
     def _render_speed_button(self, button_rect: pygame.Rect) -> None:
-        text = self.font_button_bold.render("SPEED", True, (0, 0, 0))
+        font = self.font_button_bold if button_rect.width >= 100 else pygame.font.Font(None, 24)
+        text = font.render("SPEED", True, (0, 0, 0))
         self.screen.blit(text, text.get_rect(centerx=button_rect.centerx, top=button_rect.top + 8))
 
         arrow_color = (255, 20, 20)
@@ -1487,9 +1735,6 @@ class SlotRenderer(ClickHandlerMixin):
             pygame.draw.polygon(self.screen, arrow_color, arrow_points)
 
     def _is_bottom_button_disabled(self, game, button_key: str) -> bool:
-        if button_key == "EV":
-            return True
-
         if button_key == "SPEED":
             # Slots are locked to the slowest speed for consistent bonus pacing.
             return True
@@ -1504,6 +1749,16 @@ class SlotRenderer(ClickHandlerMixin):
         in_bonus = bool(getattr(game, "bonus_mode_active", False))
         waiting_for_shot = bool(getattr(game, "bonus_waiting_for_shot", False))
         bonus_entry_pending = bool(getattr(game, "bonus_entry_pending", False))
+        bonus_offer_pending = bool(getattr(game, "bonus_offer_pending", False))
+
+        if bonus_offer_pending:
+            if button_key == "DEAL DRAW":
+                return False
+            if button_key == "BET ONE":
+                return int(getattr(game, "bonus_offer_number", 0)) >= int(getattr(game, "MAX_BONUS_OFFERS", 4))
+            if button_key == "BET MAX":
+                return True
+            return False
 
         if bonus_entry_pending:
             if button_key == "DEAL DRAW":
@@ -1520,6 +1775,49 @@ class SlotRenderer(ClickHandlerMixin):
             return False
 
         return button_key in ("BET ONE", "BET MAX", "DEAL DRAW") and game.is_animating()
+
+    def get_navigable_controls(self, game) -> List[str]:
+        """Return enabled slot controls in their visual left-to-right order."""
+        controls = ["PAYS", "HELP", "MORE GAMES"]
+        if game.state == GameState.IDLE:
+            controls.append("DENOMINATION")
+        controls.extend(["SPEED", "DEAL DRAW", "BET ONE", "BET MAX"])
+        return [
+            control
+            for control in controls
+            if control == "DENOMINATION" or not self._is_bottom_button_disabled(game, control)
+        ]
+
+    def handle_control_navigation(
+        self,
+        action: str,
+        game,
+        allowed_controls: Optional[Set[str]] = None,
+    ) -> Optional[str]:
+        """Move joystick focus across enabled slot controls."""
+        controls = self.get_navigable_controls(game)
+        if allowed_controls is not None:
+            controls = [control for control in controls if control in allowed_controls]
+        if not controls:
+            return None
+
+        if self.focused_control_key not in controls:
+            self.focused_control_key = controls[0]
+            return self.focused_control_key
+
+        direction = -1 if action in {"nav_left", "nav_up"} else 1
+        current_index = controls.index(self.focused_control_key)
+        self.focused_control_key = controls[(current_index + direction) % len(controls)]
+        return self.focused_control_key
+
+    def get_focused_control(self, game, allowed_controls: Optional[Set[str]] = None) -> Optional[str]:
+        """Return the focused slot control when it is currently actionable."""
+        controls = self.get_navigable_controls(game)
+        if allowed_controls is not None:
+            controls = [control for control in controls if control in allowed_controls]
+        if self.focused_control_key in controls:
+            return self.focused_control_key
+        return None
 
     def _get_coin_image_path(self, denomination_label: str, state: str = "") -> Optional[str]:
         """Return the coin PNG path if it exists."""

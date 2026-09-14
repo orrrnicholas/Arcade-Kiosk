@@ -393,28 +393,32 @@ def create_display(fullscreen: bool = False) -> Tuple[pygame.Surface, pygame.tim
     """
     pygame.init()
     
-    # Determine screen resolution
-    if fullscreen or config.FULLSCREEN:
-        # Get native screen resolution for fullscreen mode
+    fullscreen_enabled = fullscreen or config.FULLSCREEN
+
+    # SDL 2 selects the current desktop mode when fullscreen is requested at
+    # (0, 0). This avoids stale EmulationStation mode dimensions on RetroPie.
+    if fullscreen_enabled and tuple(pygame.version.vernum) >= (2, 0, 0):
+        display_size = (0, 0)
+    elif fullscreen_enabled:
         info = pygame.display.Info()
-        screen_width = info.current_w
-        screen_height = info.current_h
+        display_size = (info.current_w, info.current_h)
     else:
-        # Use configured resolution for windowed mode
-        screen_width = config.SCREEN_WIDTH
-        screen_height = config.SCREEN_HEIGHT
+        display_size = (config.SCREEN_WIDTH, config.SCREEN_HEIGHT)
     
     # Set up display flags for optimal performance
     flags = 0
-    if fullscreen or config.FULLSCREEN:
+    if fullscreen_enabled:
         flags |= pygame.FULLSCREEN
     if config.USE_DOUBLEBUFFER:
         flags |= pygame.DOUBLEBUF
     
-    if flags:
-        screen = pygame.display.set_mode((screen_width, screen_height), flags)
-    else:
-        screen = pygame.display.set_mode((screen_width, screen_height))
+    screen = pygame.display.set_mode(display_size, flags)
+    print(
+        "Display mode: {} ({}x{})".format(
+            "fullscreen" if fullscreen_enabled else "windowed",
+            *screen.get_size(),
+        )
+    )
     
     pygame.display.set_caption("Video Poker - Arcade Kiosk")
     pygame.mouse.set_visible(not config.HIDE_MOUSE_CURSOR)

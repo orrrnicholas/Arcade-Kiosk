@@ -244,7 +244,7 @@ class PaytableRenderer:
         header3 = self.font_header.render("5 COINS", True, self.text_gold)
         self.screen.blit(header3, (col3_x, header_y))
         
-        header4 = self.font_header.render("EV RANK", True, self.text_gold)
+        header4 = self.font_header.render("PAYOUT RANK", True, self.text_gold)
         self.screen.blit(header4, (col4_x, header_y))
         
         pygame.draw.line(self.screen, self.text_gold, (20, header_y + 40), (self.width - 20, header_y + 40), 2)

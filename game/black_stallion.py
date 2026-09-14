@@ -245,12 +245,6 @@ class BlackStallionSlot:
     def paytable(self):
         return self.paytable_info
     
-    def set_strategy_advisor_enabled(self, _enabled: bool) -> None:
-        """No-op compatibility method."""
-    
-    def set_strategy_advisor_warn_mode(self, _warn_mode: bool) -> None:
-        """No-op compatibility method."""
-    
     def is_animating(self) -> bool:
         """Check if any animation is playing."""
         return self._spinning or self._hinge_animation_active or self.state == GameState.COUNTING_UP

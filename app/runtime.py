@@ -2,11 +2,21 @@
 
 from __future__ import annotations
 
+import time
+from typing import Optional
+
 import pygame
 
 import config
 from display.paytable_viewer import PaytableViewer
 from game.poker_game import GameState
+from hardware.input_manager import InputAction
+
+
+MOUSEWHEEL = getattr(pygame, "MOUSEWHEEL", None)
+FINGERDOWN = getattr(pygame, "FINGERDOWN", None)
+FINGERMOTION = getattr(pygame, "FINGERMOTION", None)
+FINGERUP = getattr(pygame, "FINGERUP", None)
 
 
 def process_events(kiosk) -> None:
@@ -25,7 +35,7 @@ def process_events(kiosk) -> None:
             pygame.JOYBUTTONUP,
         ]:
             _handle_joystick_event(kiosk, event)
-        elif event.type == pygame.MOUSEBUTTONDOWN:
+        elif event.type == pygame.MOUSEBUTTONDOWN and not getattr(event, "touch", False):
             if event.button == 1:
                 if _skip_slot_countup_on_input(kiosk):
                     continue
@@ -34,15 +44,15 @@ def process_events(kiosk) -> None:
                 kiosk._handle_pointer_wheel(1, event.pos)
             elif event.button == 5:
                 kiosk._handle_pointer_wheel(-1, event.pos)
-        elif event.type == pygame.MOUSEMOTION:
+        elif event.type == pygame.MOUSEMOTION and not getattr(event, "touch", False):
             if event.buttons[0]:
                 kiosk._handle_pointer_move(event.pos)
-        elif event.type == pygame.MOUSEBUTTONUP:
+        elif event.type == pygame.MOUSEBUTTONUP and not getattr(event, "touch", False):
             if event.button == 1:
                 kiosk._handle_pointer_up(event.pos)
-        elif event.type == pygame.MOUSEWHEEL:
+        elif MOUSEWHEEL is not None and event.type == MOUSEWHEEL:
             kiosk._handle_pointer_wheel(event.y, pygame.mouse.get_pos())
-        elif event.type == pygame.FINGERDOWN:
+        elif FINGERDOWN is not None and event.type == FINGERDOWN:
             if _skip_slot_countup_on_input(kiosk):
                 continue
             touch_pos = (
@@ -50,13 +60,13 @@ def process_events(kiosk) -> None:
                 int(event.y * kiosk.screen.get_height()),
             )
             kiosk._handle_pointer_down(touch_pos)
-        elif event.type == pygame.FINGERMOTION:
+        elif FINGERMOTION is not None and event.type == FINGERMOTION:
             touch_pos = (
                 int(event.x * kiosk.screen.get_width()),
                 int(event.y * kiosk.screen.get_height()),
             )
             kiosk._handle_pointer_move(touch_pos)
-        elif event.type == pygame.FINGERUP:
+        elif FINGERUP is not None and event.type == FINGERUP:
             touch_pos = (
                 int(event.x * kiosk.screen.get_width()),
                 int(event.y * kiosk.screen.get_height()),
@@ -64,7 +74,7 @@ def process_events(kiosk) -> None:
             kiosk._handle_pointer_up(touch_pos)
 
 
-def _map_keydown_to_action(event) -> str:
+def _map_keydown_to_action(event) -> Optional[str]:
     """Map a KEYDOWN event to an InputAction name."""
     key_to_action_map = {
         pygame.K_UP: 'nav_up',
@@ -107,6 +117,7 @@ def _handle_joystick_event(kiosk, event) -> None:
         'nav_right': pygame.K_RIGHT,
         'select': pygame.K_RETURN,
         'back': pygame.K_ESCAPE,
+        'cashout': pygame.K_c,
     }
     key = contextual_keys.get(action.value)
     if key is not None:
@@ -158,9 +169,6 @@ def _handle_keydown(kiosk, event) -> None:
             input_handlers.open_retropie_dialog(kiosk)
         else:
             if kiosk.renderer.view_mode != "GAME":
-                # Clear EV cache when exiting EV view
-                if kiosk.renderer.view_mode == "EV":
-                    kiosk.renderer.clear_ev_cache()
                 kiosk.renderer.view_mode = "GAME"
                 kiosk.sound_manager.play_button_click()
             elif kiosk.game and kiosk.game.state == GameState.IDLE:
@@ -225,32 +233,40 @@ def _handle_keydown(kiosk, event) -> None:
 
         selection = kiosk.menu_renderer.handle_menu_selection()
         if selection:
-            kiosk.sound_manager.play_button_click()
-            from app import session_manager
-            session_manager.start_game_from_menu(kiosk, selection)
+            from app import input_handlers
+            input_handlers._handle_menu_result(kiosk, selection)
         return
 
-    if kiosk.renderer.view_mode == "PAYS":
-        # Handle scrolling for multiplier table (poker only)
-        if hasattr(kiosk.renderer, 'professional_paytable'):
-            if action in ['nav_up']:
+    if kiosk.renderer.view_mode in {"PAYS", "HELP"}:
+        if kiosk.renderer.view_mode == "PAYS" and hasattr(kiosk.renderer, 'professional_paytable'):
+            if action == 'nav_up':
                 kiosk.renderer.professional_paytable.scroll_multipliers_up()
                 kiosk.sound_manager.play_button_click()
-            elif action in ['nav_down']:
+            elif action == 'nav_down':
                 kiosk.renderer.professional_paytable.scroll_multipliers_down()
                 kiosk.sound_manager.play_button_click()
+        elif kiosk.renderer.view_mode == "HELP":
+            if action == 'nav_up':
+                kiosk.renderer.scroll_help_screen(-1)
+                kiosk.sound_manager.play_button_click()
+            elif action == 'nav_down':
+                kiosk.renderer.scroll_help_screen(1)
+                kiosk.sound_manager.play_button_click()
+
+        view_controls = {'PAYS', 'HELP'}
+        if action in {'nav_left', 'nav_right'} and hasattr(kiosk.renderer, 'handle_control_navigation'):
+            kiosk.renderer.handle_control_navigation(action, kiosk.game, view_controls)
+            kiosk.sound_manager.play_button_click()
+        elif action == 'select':
+            from app import input_handlers
+            focused_control = (
+                kiosk.renderer.get_focused_control(kiosk.game, view_controls)
+                if hasattr(kiosk.renderer, 'get_focused_control')
+                else kiosk.renderer.view_mode
+            )
+            if focused_control:
+                input_handlers.handle_button_click(kiosk, focused_control)
         return
-    
-    # Handle HELP view scrolling
-    if kiosk.renderer.view_mode == "HELP":
-        if action == 'nav_up':
-            kiosk.renderer.scroll_help_screen(-1)
-            kiosk.sound_manager.play_button_click()
-            return
-        elif action == 'nav_down':
-            kiosk.renderer.scroll_help_screen(1)
-            kiosk.sound_manager.play_button_click()
-            return
 
     # Handle advanced features viewer input (navigation)
     if kiosk.advanced_features_viewer and config.ENABLE_ADVANCED_FEATURES:
@@ -323,11 +339,6 @@ def _handle_keydown(kiosk, event) -> None:
         kiosk.sound_manager.play_button_click()
         return
 
-    # Cash in debug feature
-    if event.key == pygame.K_i and config.SIMULATION_MODE:
-        kiosk._handle_cash_in()
-        return
-
     # Debug slot feature trigger (press B)
     if event.key == pygame.K_b and config.SIMULATION_MODE and not kiosk.in_menu:
         if hasattr(kiosk.game, 'debug_trigger_hinge_spin'):
@@ -352,9 +363,25 @@ def _handle_keydown(kiosk, event) -> None:
         and (not kiosk.tutorial or not config.ENABLE_TUTORIALS or not kiosk.tutorial.visible)
         and (not kiosk.advanced_features_viewer or not config.ENABLE_ADVANCED_FEATURES or not kiosk.advanced_features_viewer.visible)
     ):
+        if action and action.startswith('nav_'):
+            if hasattr(kiosk.renderer, 'handle_control_navigation'):
+                kiosk.renderer.handle_control_navigation(action, kiosk.game)
+                kiosk.sound_manager.play_button_click()
+            return
         if action == 'select':
             from app import input_handlers
-            input_handlers.handle_deal_draw(kiosk)
+            focused_control = (
+                kiosk.renderer.get_focused_control(kiosk.game)
+                if hasattr(kiosk.renderer, 'get_focused_control')
+                else 'DEAL DRAW'
+            )
+            if focused_control == 'DENOMINATION':
+                kiosk.game.cycle_denomination()
+                kiosk.sound_manager.play_button_click()
+            elif focused_control:
+                input_handlers.handle_button_click(kiosk, focused_control)
+            else:
+                kiosk.sound_manager.play_error()
             return
         kiosk.input_manager.process_event(event)
 
@@ -422,7 +449,32 @@ def update_game_state(kiosk, delta_time: float) -> None:
                         kiosk.sound_manager.play_win(total_payout, kiosk.game.current_bet, hand_name)
 
     kiosk.input_manager.update()
+    _update_shutdown_chord(kiosk)
     kiosk.led_manager.update(kiosk)
+
+
+def _update_shutdown_chord(kiosk, now: Optional[float] = None) -> None:
+    """Request a safe OS shutdown after Cashout and Back are held together."""
+    chord_pressed = kiosk.input_manager.are_actions_pressed(
+        InputAction.CASHOUT,
+        InputAction.BACK,
+    )
+    if not chord_pressed:
+        kiosk.shutdown_chord_started_at = None
+        return
+
+    current_time = time.monotonic() if now is None else now
+    if kiosk.shutdown_chord_started_at is None:
+        kiosk.shutdown_chord_started_at = current_time
+        kiosk.pending_confirmation = None
+        print(f"Hold CASHOUT + BACK for {config.SHUTDOWN_HOLD_SECONDS:g} seconds to shut down...")
+        return
+
+    kiosk.pending_confirmation = None
+    if current_time - kiosk.shutdown_chord_started_at >= config.SHUTDOWN_HOLD_SECONDS:
+        print("Shutdown chord accepted. Closing the kiosk safely...")
+        kiosk.next_application = "shutdown"
+        kiosk.running = False
 
 
 def render_frame(kiosk) -> None:

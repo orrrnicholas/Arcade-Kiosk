@@ -53,9 +53,16 @@ def handle_bet_one(kiosk: VideoPokerKiosk) -> None:
 
     if is_slots_game(kiosk):
         kiosk.sound_manager.play_button_click()
+        if getattr(kiosk.game, "bonus_offer_pending", False):
+            if kiosk.game.try_again():
+                print("Double Top Dollar: trying for the next offer...")
+            else:
+                kiosk.sound_manager.play_error()
+                print("The fourth Double Top Dollar offer is final")
+            return
         if getattr(kiosk.game, "bonus_entry_pending", False):
             if kiosk.game.continue_to_bonus_mode():
-                print("Pinball bonus ready. Press DEAL to launch your first shot.")
+                print(f"{kiosk.game.variant} bonus started.")
             return
         if kiosk.game.state == GameState.SHOWING_RESULTS:
             kiosk.game.finish_round()
@@ -181,7 +188,13 @@ def handle_deal_draw(kiosk: VideoPokerKiosk) -> None:
     if is_slots_game(kiosk):
         if getattr(kiosk.game, "bonus_entry_pending", False):
             if kiosk.game.continue_to_bonus_mode():
-                print("Pinball bonus ready. Press DEAL to launch your first shot.")
+                print(f"{kiosk.game.variant} bonus started.")
+            return
+
+        if getattr(kiosk.game, "bonus_offer_pending", False):
+            offer = kiosk.game.bonus_current_offer
+            if kiosk.game.accept_bonus_offer():
+                print(f"Double Top Dollar offer accepted: {offer} credits")
             return
 
         if getattr(kiosk.game, "bonus_mode_active", False) and getattr(kiosk.game, "bonus_waiting_for_shot", False):
@@ -278,11 +291,22 @@ def open_retropie_dialog(kiosk: VideoPokerKiosk) -> None:
     if not kiosk.in_menu:
         return
 
+    if config.RUNNING_FROM_RETROPIE:
+        action = "exit_to_retropie"
+        message = "Return to RetroPie?"
+        submessage = "Arcade Kiosk will close"
+        yes_label = "EXIT"
+    else:
+        action = "launch_retropie"
+        message = "Switch to RetroPie?"
+        submessage = "Returns after RetroPie exits"
+        yes_label = "RETROPIE"
+
     kiosk.pending_confirmation = {
-        "action": "launch_retropie",
-        "message": "Switch to RetroPie?",
-        "submessage": "Returns after RetroPie exits",
-        "yes_label": "RETROPIE",
+        "action": action,
+        "message": message,
+        "submessage": submessage,
+        "yes_label": yes_label,
         "no_label": "CANCEL",
         "data": {},
         "focused_button": "no",
@@ -350,31 +374,13 @@ def confirm_dialog_yes(kiosk: VideoPokerKiosk) -> None:
         return
 
     action = kiosk.pending_confirmation["action"]
-    data = kiosk.pending_confirmation["data"]
 
     if action == "cashout" and kiosk.game:
-        from app.session_manager import archive_session
+        from app import session_manager
 
-        amount = kiosk.game.cashout()
-        if amount > 0:
-            archive_session(kiosk)
-            ticket = kiosk.ticket_printer.print_ticket(amount, data["denom"])
-
-            if ticket:
-                print(f"\n{'=' * 50}")
-                print(f"CASHOUT: {amount} credits (${ticket.amount:.2f})")
-                print(f"Ticket ID: {ticket.ticket_id}")
-                print("Keep your ticket to cash in later!")
-                print(f"{'=' * 50}\n")
-            else:
-                print(f"\n{'=' * 50}")
-                print(f"CASHOUT: {amount} credits")
-                print("Ticket printing unavailable")
-                print(f"{'=' * 50}\n")
-
-            kiosk.game.reset_game(0)
-            kiosk.session_archived = False
-            print("Ready for next player\n")
+        kiosk.pending_confirmation = None
+        session_manager.return_to_menu(kiosk)
+        return
     elif action == "idle_service":
         kiosk.pending_confirmation = None
         from app import session_manager
@@ -382,6 +388,8 @@ def confirm_dialog_yes(kiosk: VideoPokerKiosk) -> None:
         return
     elif action == "launch_retropie":
         kiosk.next_application = "retropie"
+        kiosk.running = False
+    elif action == "exit_to_retropie":
         kiosk.running = False
 
     kiosk.pending_confirmation = None
@@ -460,40 +468,6 @@ def handle_quit(kiosk: VideoPokerKiosk) -> None:
     kiosk.running = False
 
 
-def handle_cash_in(kiosk: VideoPokerKiosk) -> None:
-    """Handle cash in - user inserts ticket to load credits."""
-    if not kiosk.ticket_printer.enabled:
-        print("Ticket printer is disabled")
-        return
-
-    print("\n" + "=" * 50)
-    print("CASH IN - INSERT TICKET")
-    print("=" * 50)
-
-    kiosk.ticket_printer.list_available_tickets()
-
-    print("Enter ticket ID (or press Enter to cancel):")
-    ticket_id = input("> ").strip().upper()
-
-    if not ticket_id:
-        print("Cash in cancelled\n")
-        return
-
-    ticket = kiosk.ticket_printer.redeem_ticket(ticket_id)
-
-    if ticket:
-        if kiosk.game and not kiosk.in_menu:
-            kiosk.game.credits += ticket.credits
-            print(f"Added {ticket.credits} credits to your game!")
-            denom = kiosk.game.denomination
-            print(f"New balance: {kiosk.game.credits} credits (${kiosk.game.credits * denom:.2f})\n")
-        else:
-            print(f"Ticket redeemed! {ticket.credits} credits (${ticket.amount:.2f}) available.")
-            print(f"Select a game from the menu to use your credits.\n")
-    else:
-        print("Invalid or already redeemed ticket\n")
-
-
 def handle_mouse_click(kiosk: VideoPokerKiosk, pos: tuple) -> None:
     """Handle mouse click (for card holds and button clicks)."""
     if kiosk.pending_confirmation:
@@ -555,7 +529,6 @@ def handle_button_click(kiosk: VideoPokerKiosk, button_name: str) -> None:
     button_map = {
         "PAYS": handle_see_pays,
         "HELP": handle_show_help,
-        "EV": handle_show_ev_rankings,
         "MORE GAMES": handle_more_games,
         "SPEED": handle_speed_toggle,
         "BET ONE": handle_bet_one,
@@ -608,39 +581,6 @@ def handle_show_help(kiosk: VideoPokerKiosk) -> None:
     else:
         kiosk.renderer.view_mode = "HELP"
         print("Showing help screen...")
-
-
-def handle_show_ev_rankings(kiosk: VideoPokerKiosk) -> None:
-    """Handle EV button - toggle EV analysis view."""
-    if kiosk.in_menu:
-        return
-    if is_slots_game(kiosk):
-        kiosk.sound_manager.play_error()
-        print("EV rankings are only available for poker hands")
-        return
-
-    kiosk.sound_manager.play_button_click()
-
-    # If already in EV view, return to game
-    if kiosk.renderer.view_mode == "EV":
-        kiosk.renderer.clear_ev_cache()
-        kiosk.renderer.view_mode = "GAME"
-        print("Returning to game...")
-        return
-
-    # Check if game is in a state where we have cards
-    if not kiosk.game or kiosk.game.state not in [GameState.INITIAL_DEAL, GameState.HOLDING]:
-        kiosk.sound_manager.play_error()
-        print("EV rankings only available during card selection (HOLDING state)")
-        return
-    
-    # Make sure strategy advisor is enabled
-    if not hasattr(kiosk.game, 'strategy_advisor') or kiosk.game.strategy_advisor is None:
-        print("Strategy advisor not initialized for this game")
-        return
-    
-    kiosk.renderer.view_mode = "EV"
-    print("Showing EV card rankings...")
 
 
 def handle_more_games(kiosk: VideoPokerKiosk) -> None:
@@ -766,19 +706,14 @@ def handle_pointer_down(kiosk: VideoPokerKiosk, pos: tuple) -> None:
         return
 
     if kiosk.renderer.view_mode != "GAME":
-        # Check if HELP/PAYS/EV buttons were clicked (they toggle views)
+        # Check if HELP/PAYS buttons were clicked (they toggle views)
         button = kiosk.renderer.get_clicked_button(pos)
-        if button in ["HELP", "PAYS", "EV"]:
+        if button in ["HELP", "PAYS"]:
             handle_button_click(kiosk, button)
             return
         # Check if special view exit (BACK) button was clicked
         if kiosk.renderer.is_special_view_exit_clicked(pos):
             kiosk.sound_manager.play_button_click()
-            # Clear EV cache when exiting EV view
-            if kiosk.renderer.view_mode == "EV":
-                if getattr(kiosk.renderer, 'ev_computation_active', False):
-                    print("Cancelling EV calculation and returning to hand...")
-                kiosk.renderer.clear_ev_cache()
             kiosk.renderer.view_mode = "GAME"
         return
 

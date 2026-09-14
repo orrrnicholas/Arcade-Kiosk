@@ -1,524 +1,632 @@
-# Beginner Raspberry Pi Setup Guide
-### From Zero to Running Arcade Kiosk
+# Complete Beginner Raspberry Pi Installation Guide
+### One SD Card for RetroPie and Arcade Kiosk
 
-This guide assumes you have never used a Raspberry Pi before.  Follow every
-step in order and you will have the arcade kiosk booting automatically when
-you plug the cabinet in.
-
----
-
-## Part 1 — What You Are Building
-
-A Raspberry Pi is a small, cheap computer about the size of a credit card.
-You will use it as the brain of your arcade cabinet.
-
-```
-When you plug in power:
-  Raspberry Pi boots
-      → Kiosk software starts automatically
-          → Your TV / touchscreen shows the game menu
-```
-
-No keyboard, no mouse, no Windows — just your arcade buttons and the game.
+This guide starts with a blank microSD card. RetroPie is the operating system
+image and EmulationStation is the screen shown at boot. Arcade Kiosk is added
+to EmulationStation as a Port. Do not install RetroPie from GitHub and do not
+install Raspberry Pi OS on a second card.
 
 ---
 
-## Part 2 — What to Buy
+## Part 1 - What You Are Building
 
-### The Pi Itself
+```text
+Power on
+  -> RetroPie starts
+    -> EmulationStation opens
+      -> PORTS
+        -> Arcade Kiosk
+          -> EXIT returns to EmulationStation
+```
+
+RetroPie, legal ROM files, and Arcade Kiosk all live on one microSD card. Keep
+a USB keyboard nearby until the final test is complete.
+
+---
+
+## Part 2 - What You Need
 
 | Item | Recommended |
 |---|---|
-| Pi model | **Raspberry Pi 4** (4 GB RAM) or **Raspberry Pi 5** (4 GB RAM) |
-| Storage | **16 GB or 32 GB microSD card** (Class 10 / A1 speed rating) |
-| Power supply | Official Raspberry Pi USB-C power supply for your model |
-| Case | Any case with ventilation holes, or a small fan |
-| HDMI cable | Standard full-size HDMI (Pi 4 uses micro-HDMI — buy an adapter or micro-HDMI cable) |
+| Raspberry Pi | Pi 4B with 4 GB RAM |
+| Storage | 64 GB or 128 GB Class 10, A1/A2 microSD card |
+| Power | Official Pi 4 USB-C power supply |
+| Cooling | Ventilated case, heatsinks, and fan |
+| Display | 1920x1080 HDMI display or touchscreen |
+| Controls | USB arcade encoder, joystick, 10 installed buttons, and 1 optional utility button |
+| Setup input | USB keyboard and mouse |
+| File transfer | USB flash drive formatted as FAT32 |
 
-> **Why Pi 4 or Pi 5?**  Earlier models (Pi 3, Pi Zero) do not have enough
-> processing power to run this game smoothly.
-
-### Accessories You Need for Initial Setup
-
-You need these only during setup.  You will not need them once the cabinet
-is working.
-
-- USB keyboard (any cheap one)
-- USB mouse (any)
-- Computer monitor with HDMI input, or a TV
-
-### Where to Buy
-
-- Raspberry Pi Foundation official resellers: [raspberrypi.com/products](https://www.raspberrypi.com/products/)
-- Amazon, Adafruit, SparkFun, PiShop.us (US), Pimoroni (UK)
-- microSD card: any brand (Samsung, SanDisk) at 16 GB or 32 GB
+Connect HDMI, touchscreen USB, keyboard, and arcade encoder before connecting
+the Pi power supply. Never remove power while the Pi is running.
 
 ---
 
-## Part 3 — Install the Operating System
+## Part 3 - Flash RetroPie to the SD Card
 
-The Pi has no built-in storage — you need to write an operating system
-onto the microSD card from your Windows PC.
+### Step 1 - Download the correct RetroPie image
 
-### Step 1 — Download Raspberry Pi Imager
+1. On the Windows PC, open [retropie.org.uk/download](https://retropie.org.uk/download/).
+2. Download the pre-made image for **Raspberry Pi 4/400**.
+3. Do not download `RetroPie-Setup` from GitHub.
+4. Keep the downloaded `.gz` image file. Raspberry Pi Imager can open it
+   without manually extracting it.
 
-1. Go to: [raspberrypi.com/software](https://www.raspberrypi.com/software/)
-2. Click **"Download for Windows"**
-3. Install it on your Windows PC
+The Pi 4/400 image is for the Pi 4 recommended by this guide. If your hardware
+is different, stop and choose the image specifically listed for that model.
 
-### Step 2 — Insert the microSD card into your PC
+### Step 2 - Write the image
 
-Use the card slot on your PC or a cheap USB microSD card reader.
+1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) on Windows.
+2. Insert the microSD card into the Windows PC.
+3. Open Raspberry Pi Imager and select your Pi model.
+4. Choose **Use custom** in the operating-system list.
+5. Select the downloaded RetroPie `.gz` image.
+6. Select the microSD card as storage.
+7. Start writing and confirm the erase warning.
+8. Wait for both writing and verification to finish.
+9. Safely eject the card and insert it into the powered-off Pi.
 
-### Step 3 — Flash the OS
+This card now contains the operating system. Do not flash Raspberry Pi OS over
+it later.
 
-1. Open **Raspberry Pi Imager**
-2. Click **"Choose Device"** → select your Pi model
-3. Click **"Choose OS"**
-   - Select **"Raspberry Pi OS (64-bit)"**
-   - This is the full desktop version — this is what you want
-4. Click **"Choose Storage"** → select your microSD card
-5. Click **"Next"**
+---
 
-### Step 4 — Apply Settings (important!)
+## Part 4 - First RetroPie Boot
 
-When it asks *"Would you like to apply OS customisation settings?"* click
-**"Edit Settings"** and fill in:
+1. Connect the display, keyboard, arcade encoder, network cable if available,
+   and power supply.
+2. Wait while RetroPie expands the filesystem and starts EmulationStation.
+   The first boot can take several minutes.
+3. When controller configuration appears, hold the cabinet `ACTION` button to
+   begin. A keyboard can also be configured temporarily.
 
-| Setting | What to enter |
+Use this suggested cabinet mapping:
+
+| EmulationStation action | Cabinet control |
 |---|---|
-| Hostname | `arcade` (or anything you like) |
-| Username | `pi` |
-| Password | A password you will remember |
-| Wi-Fi SSID / Password | Your home Wi-Fi name and password |
-| Locale / Timezone | Your country and timezone |
+| D-pad | Joystick |
+| A | DRAW / DEAL-DRAW |
+| B | BACK |
+| X | BET ONE |
+| Y | MAX BET |
+| Start | SELECT / START (top-right button) |
+| Select and Hotkey Enable, for now | HOLD 5 |
+| Shoulders and triggers | HOLD 1-4 |
 
-Check **"Enable SSH"** on the Services tab (useful for remote access later).
+Hold any already-mapped button to skip controls the cabinet does not have.
+With the current ten buttons, `HOLD 5 + SELECT/START` exits an emulator game. When
+the optional utility button is installed, map it to both Select and Hotkey
+Enable, then use `utility + SELECT/START`. Do not use `CASHOUT + BACK` as an emulator
+shortcut; Arcade Kiosk reserves that pair for safe shutdown.
 
-Click **Save**, then **Yes** to apply, then **Yes** to write.
+### Connect to the internet
 
-> ⚠️ This will erase everything on the SD card.
+Ethernet is simplest: connect a network cable before booting. For Wi-Fi:
 
-Wait for it to finish writing and verifying (usually 3–5 minutes).
-
-### Step 5 — Boot the Pi
-
-1. Eject the SD card from your PC
-2. Insert it into the Raspberry Pi (slot is on the underside)
-3. Connect:
-   - Monitor via HDMI
-   - USB keyboard and mouse
-   - Power supply (last)
-
-The Pi will boot to the desktop in about 30 seconds.  Follow any first-run
-wizard it shows you (it may ask you to confirm locale and password).
+1. Open **RETROPIE** in EmulationStation.
+2. Open **WiFi**.
+3. Choose **Connect to WiFi network**.
+4. Select the network and enter its password with the keyboard.
+5. Note the displayed IP address for later troubleshooting.
 
 ---
 
-## Part 4 — Connect to the Internet and Update
+## Part 5 - Open the Linux Command Line
 
-Your Pi needs to be connected to the internet to download the software.
+Press `F4` on the keyboard to close EmulationStation. A text prompt appears.
+If asked to log in, the standard pre-made RetroPie image uses:
 
-If you set Wi-Fi during the Imager step, it should already be connected.
-You can also plug in a network cable (Pi 4/5 have an Ethernet port).
+```text
+username: pi
+password: raspberry
+```
 
-Open a **Terminal** (black screen icon in the taskbar, or press Ctrl+Alt+T).
-Type these commands one line at a time, pressing Enter after each:
+Change the default password before putting the cabinet on a network:
+
+```bash
+passwd
+```
+
+Enter the old password, then enter the new password twice. Password characters
+do not appear while typing; that is normal.
+
+Check the installed Python version:
+
+```bash
+python3 --version
+```
+
+Arcade Kiosk supports Python 3.7 or newer on RetroPie. The installer stops with
+a clear message if the image is too old.
+
+---
+
+## Part 6 - Copy Arcade Kiosk to the Pi
+
+The final project path should be `$HOME/Arcade-Kiosk`. Choose one method.
+
+### Option A - USB flash drive
+
+1. On Windows, copy the entire `Arcade-Kiosk` folder to a FAT32 USB drive.
+2. Omit `.venv`, `.pytest_cache`, and all `__pycache__` folders.
+3. Safely eject the USB drive and connect it to the running Pi.
+4. At the Pi command line, locate the project folder:
+
+```bash
+find /media -maxdepth 3 -type d -name 'Arcade-Kiosk' 2>/dev/null
+```
+
+The command should print a path such as `/media/usb0/Arcade-Kiosk` or
+`/media/pi/DRIVE_NAME/Arcade-Kiosk`. Copy using the exact path it prints. For
+example, if it prints `/media/usb0/Arcade-Kiosk`, run:
+
+```bash
+cp -a /media/usb0/Arcade-Kiosk "$HOME/"
+test -f "$HOME/Arcade-Kiosk/main.py" && echo "Copy successful"
+cd "$HOME/Arcade-Kiosk"
+ls
+```
+
+You should see `main.py`, `config.py`, `requirements.txt`, and the `app`,
+`display`, `game`, and `pi` folders. If `find` prints nothing, check the drive
+with `ls /media` and confirm on Windows that the USB contains a folder named
+exactly `Arcade-Kiosk` (capitalization matters on Linux).
+
+### Option B - Clone Arcade Kiosk from GitHub
+
+This downloads Arcade Kiosk, not RetroPie. Use it only when the latest project
+changes have been pushed to the repository:
 
 ```bash
 sudo apt-get update
-sudo apt-get upgrade -y
+sudo apt-get install -y git
+cd "$HOME"
+git clone https://github.com/orrrnicholas/Arcade-Kiosk.git
+cd "$HOME/Arcade-Kiosk"
 ```
 
-This updates all the built-in software.  It may take 5–15 minutes.
+### Delete the old installation and install a fresh USB copy
 
----
+Use these steps each time you want a completely fresh copy during testing.
+This deletes the entire old project, including `.venv`, tickets, statistics,
+cached files, and any other files inside `$HOME/Arcade-Kiosk`. It also removes
+the old Ports launcher and kiosk log. Nothing from the old installation is
+preserved.
 
-## Part 5 — Install Required Packages
-
-Still in the terminal, run:
+1. Exit Arcade Kiosk so it is not running, return to EmulationStation, and
+  press `F4` to open the command line.
+2. On Windows, replace the `Arcade-Kiosk` folder on the FAT32 USB drive with a
+  complete copy of the newly changed project. Do not include `.venv`,
+  `.pytest_cache`, or any `__pycache__` folders.
+3. Safely eject the USB drive from Windows and connect it to the Pi.
+4. Find the current location of the project on the USB drive:
 
 ```bash
-sudo apt-get install -y python3-pygame python3-numpy python3-venv git
+find /media -maxdepth 3 -type d -name 'Arcade-Kiosk' 2>/dev/null
 ```
 
-This installs:
-- **pygame** — the graphics engine the kiosk uses
-- **numpy** — math library the game logic needs
-- **python3-venv** — lets you create isolated Python environments
-- **git** — lets you copy the project files to the Pi
-
----
-
-## Part 6 — Copy the Kiosk Software to the Pi
-
-You need to get the project files from your Windows PC onto the Pi.
-
-### Option A — USB Flash Drive (simplest)
-
-1. On your Windows PC, copy the entire `Arcade-Kiosk` folder to a USB drive
-2. Plug the USB drive into the Pi
-3. The drive appears on the desktop — open it
-4. Copy the `Arcade-Kiosk` folder to your home folder:
+5. Read the path printed by `find`. It might be
+  `/media/usb0/Arcade-Kiosk`, `/media/usb1/Arcade-Kiosk`, or
+  `/media/pi/DRIVE_NAME/Arcade-Kiosk`. The USB number can change whenever the
+  drive is reconnected.
+6. Verify that the USB copy contains `main.py`. Replace the example path with
+  the exact path printed in step 4:
 
 ```bash
-cp -r /media/pi/YOUR_DRIVE_NAME/Arcade-Kiosk /home/pi/Arcade-Kiosk
+test -f /media/usb0/Arcade-Kiosk/main.py && echo "USB copy is ready"
 ```
 
-Replace `YOUR_DRIVE_NAME` with whatever your USB drive is named.
+Do not continue unless this prints `USB copy is ready`.
 
-### Option B — GitHub (if the project is on GitHub)
+7. Move to the home directory, then permanently delete the old project,
+  launcher, log, shutdown permission, and any old update backups:
 
 ```bash
-cd /home/pi
-git clone https://github.com/YOUR_USERNAME/Arcade-Kiosk.git
+cd "$HOME"
+rm -rf -- "$HOME/Arcade-Kiosk"
+rm -rf -- "$HOME"/Arcade-Kiosk-update-backup-*
+rm -f -- "$HOME/RetroPie/roms/ports/Arcade Kiosk.sh"
+rm -f -- "$HOME/.local/state/arcade-kiosk.log"
+sudo rm -f -- /etc/sudoers.d/arcade-kiosk-poweroff
 ```
 
-Replace the URL with your actual repository URL.
+These commands cannot be undone. The quotes and full `$HOME` paths are
+intentional; type them exactly as shown. They do not uninstall shared RetroPie
+or Python system packages. The fresh installer checks and updates those
+packages as needed.
 
----
-
-## Part 7 — Set Up Python Environment
-
-In the terminal:
+8. Copy the complete project from the USB drive as a new installation. Use the
+  same USB path that you verified in step 6:
 
 ```bash
-cd /home/pi/Arcade-Kiosk
-python3 -m venv .venv
+cp -a /media/usb0/Arcade-Kiosk "$HOME/Arcade-Kiosk"
+```
+
+9. Confirm that the fresh main program exists, then run the installer. It
+  creates a new `.venv`, tickets folder, and Ports launcher:
+
+```bash
+test -f "$HOME/Arcade-Kiosk/main.py" && echo "Fresh copy installed"
+cd "$HOME/Arcade-Kiosk"
+bash pi/install_retropie_port.sh
+```
+
+10. Run the smoke test before returning to EmulationStation:
+
+```bash
 source .venv/bin/activate
-pip install -r requirements.txt
+python tests/test_setup.py
+deactivate
 ```
 
-You will see it download and install packages.  This takes a couple of
-minutes.
-
-> **What is a virtual environment?**  It is an isolated copy of Python just
-> for this project, so the kiosk's packages do not conflict with anything
-> else on the Pi.
+Continue only when the test ends with `ALL TESTS PASSED`. Then run
+`emulationstation` and start Arcade Kiosk from **PORTS**. Repeat this section
+whenever you want to discard the installed copy and start fresh.
 
 ---
 
-## Part 8 — Run the Smoke Test
+## Part 7 - Install Arcade Kiosk in EmulationStation
 
-This checks that everything installed correctly:
+Run the included installer as the normal `pi` user. Do not put `sudo` before
+the script command; it asks for the password only for the package and
+permission steps that need it.
 
 ```bash
-cd /home/pi/Arcade-Kiosk
+cd "$HOME/Arcade-Kiosk"
+bash pi/install_retropie_port.sh
+```
+
+The installer:
+
+- installs Python, Pygame, NumPy, and virtual-environment packages
+- creates `.venv` using RetroPie's system Python packages
+- verifies that Pygame and NumPy import correctly
+- verifies drawing compatibility with RetroPie's older Pygame package
+- registers PORTS in EmulationStation if the image does not already define it
+- creates `$HOME/RetroPie/roms/ports/Arcade Kiosk.sh`
+- grants only the permission needed for the cabinet's safe shutdown chord
+- preserves the existing project and saved ticket/stat files
+
+The final message should say **Arcade Kiosk is installed as a RetroPie Port**.
+The installer is safe to run again after replacing or updating the project.
+
+### If the installer reports a Buster repository error
+
+The pre-made RetroPie image for Pi 4 uses Raspbian Buster. If the output says
+all of the following, its original Raspbian package address has been retired:
+
+```text
+raspbian.raspberrypi.org/raspbian buster
+404 Not Found
+The repository no longer has a Release file
+```
+
+Stay at the command prompt. First confirm which file contains that exact old
+address:
+
+```bash
+grep -Rns 'raspbian.raspberrypi.org' /etc/apt/sources.list /etc/apt/sources.list.d
+```
+
+For a standard RetroPie image, the result begins with `/etc/apt/sources.list`.
+If it names a different file, stop and use that filename instead in the next
+two commands. Back up the file before changing it:
+
+```bash
+sudo cp /etc/apt/sources.list /etc/apt/sources.list.before-buster-fix
+```
+
+Replace only the retired server address with the signed legacy Raspbian
+server. Keep the distribution name `buster` unchanged:
+
+```bash
+sudo sed -i 's|http://raspbian.raspberrypi.org/raspbian|https://legacy.raspbian.org/raspbian|g' /etc/apt/sources.list
+```
+
+Check the result:
+
+```bash
+cat /etc/apt/sources.list
+```
+
+The Raspbian line should now look similar to this:
+
+```text
+deb https://legacy.raspbian.org/raspbian/ buster main contrib non-free rpi
+```
+
+Download the package lists again. The option approves the official
+repository's one-time change from the old `oldstable` Suite label:
+
+```bash
+sudo apt-get update --allow-releaseinfo-change-suite
+```
+
+Continue only when that command finishes without an `E:` error. Then run the
+Arcade Kiosk installer again:
+
+```bash
+cd "$HOME/Arcade-Kiosk"
+bash pi/install_retropie_port.sh
+```
+
+Do not type `pi/install_retropie_port.sh` by itself; that can report
+`Permission denied`. Do not disable Apt security checks, and do not replace
+`buster` with another Debian release name.
+
+---
+
+## Part 8 - Run the Smoke Test
+
+```bash
+cd "$HOME/Arcade-Kiosk"
 source .venv/bin/activate
 python tests/test_setup.py
 ```
 
-You should see:
+Confirm that the last result says `ALL TESTS PASSED`. Then leave the virtual
+environment:
 
-```
-✓ pygame installed
-✓ numpy installed
-✓ config module
-✓ deck module
-✓ hand evaluation module
-✓ paytable module
-✓ poker game module
-✓ input manager module
-✓ renderer module
-✓ sound manager module
-✓ Dealt 5 cards: [...]
-✓ ALL TESTS PASSED!
+```bash
+deactivate
 ```
 
-If anything shows an ✗ instead of ✓, see the **Troubleshooting** section at
-the end of this guide.
+If the test reports a missing module, rerun Part 7 before troubleshooting
+anything else.
+
+If the test says `cannot import name 'comb' from 'math'`, the project files on
+the Pi are an older copy that is not compatible with RetroPie's Python 3.7.
+Refresh the complete project by following **Replace old files with USB updates
+during testing** in Part 6, then run this smoke test again.
 
 ---
 
-## Part 9 — Run the Kiosk Manually (First Test)
+## Part 9 - Start Arcade Kiosk from EmulationStation
+
+Return to EmulationStation:
 
 ```bash
-cd /home/pi/Arcade-Kiosk
+emulationstation
+```
+
+If the **PORTS** system does not appear immediately, open the EmulationStation
+main menu and choose **Quit**, then **Restart EmulationStation**.
+
+1. Open **PORTS**.
+2. Select **Arcade Kiosk**.
+3. Wait for the full-screen game menu.
+4. On the kiosk main menu, choose **EXIT**, or press the cabinet `BACK` button.
+5. Confirm **EXIT** and verify that EmulationStation returns.
+
+Do not start `emulationstation` from inside Arcade Kiosk. The EXIT action closes
+the kiosk and returns control to the EmulationStation process that launched it.
+
+---
+
+## Part 10 - Test Arcade Controls in the Kiosk
+
+If the buttons do not match their labels, exit to EmulationStation, press `F4`,
+and run the controller probe:
+
+```bash
+cd "$HOME/Arcade-Kiosk"
 source .venv/bin/activate
-python main.py
+python tools/controller_probe.py
 ```
 
-The game menu should appear on your screen.
+Press every button and move the joystick in all directions. Compare the
+reported values with `USB_CONTROLLER_BUTTON_MAPPINGS` in `config.py`.
 
-Try clicking around with the mouse to confirm it works.  Press `Esc` to
-return to the menu from inside a game.  Press `Ctrl+C` in the terminal to
-stop it.
-
----
-
-## Part 10 — Connect Your Arcade Controls (USB Encoder)
-
-Your USB keyboard encoder makes your arcade buttons look like a keyboard to
-the Pi.  This is intentional — no special driver needed.
-
-1. Plug the USB encoder into any USB port on the Pi
-2. Use your encoder's Windows configuration software to map the buttons:
-
-| Button | Key to configure |
+| Kiosk button | Expected controller number |
 |---|---|
-| HOLD 1 | `1` |
-| HOLD 2 | `2` |
-| HOLD 3 | `3` |
-| HOLD 4 | `4` |
-| HOLD 5 | `5` |
-| BET ONE | `B` |
-| MAX BET | `M` |
-| ACTION / SELECT | `Enter` |
-| BACK / SERVICE | `Esc` |
-| Joystick UP | Arrow Up |
-| Joystick DOWN | Arrow Down |
-| Joystick LEFT | Arrow Left |
-| Joystick RIGHT | Arrow Right |
+| HOLD 1-5 | `0` through `4` |
+| BET ONE | `5` |
+| MAX BET | `6` |
+| DRAW / A | `7` |
+| SELECT / START | `8` |
+| BACK / SERVICE | `9` |
+| Optional CASHOUT / HOTKEY utility | `10` |
 
-Save the configuration to the encoder (usually a "Flash" or "Save" button
-in the software).
+The optional button may be absent. Arcade Kiosk ignores button `10` on a
+ten-button controller. When installed, it is Cashout inside the kiosk and is
+configured separately as Select/Hotkey in EmulationStation.
 
-Once it is saved, the configuration is stored on the encoder — it works on
-any computer you plug it into, including the Pi, with no further setup.
-
-### Confirm buttons work
-
-Run the kiosk (`python main.py`) and press each button.  In the menu, the
-joystick navigates between game options and `ACTION` selects.  In a game,
-`HOLD 1-5` hold cards and `ACTION` deals.
+Keep `SIMULATION_MODE = True` for a USB game-controller encoder. Set it to
+`False` only for a separately implemented direct-GPIO control system.
 
 ---
 
-## Part 11 — Make the Kiosk Start Automatically at Boot
+## Part 11 - Add Games You Legally Own
 
-Right now you have to open a terminal and type commands to start the game.
-This step makes it start by itself whenever the Pi turns on.
+RetroPie does not include commercial games. Add only ROM and BIOS files you
+are legally permitted to use. Typical folders are:
 
-### Step 1 — Make the scripts executable
-
-```bash
-cd /home/pi/Arcade-Kiosk
-chmod +x pi/launch_kiosk.sh pi/install_service.sh
+```text
+$HOME/RetroPie/roms/nes
+$HOME/RetroPie/roms/snes
+$HOME/RetroPie/roms/arcade
 ```
 
-### Step 2 — Install the service
+Copy files from a USB drive at the command line, or use RetroPie's documented
+USB ROM-transfer or network-share method. Each system appears only when its ROM
+folder contains a recognized file. Some systems require separately obtained
+BIOS files with exact names and checksums.
 
-```bash
-sudo bash pi/install_service.sh pi
-```
-
-> The `pi` at the end is your username.  If you chose a different username
-> during the Imager setup step, use that username here instead.
-
-You should see:
-
-```
-Created symlink ... → /etc/systemd/system/arcade-kiosk.service.
-```
-
-### Step 3 — Start it now (optional test, without rebooting)
-
-```bash
-sudo systemctl start arcade-kiosk.service
-```
-
-### Step 4 — Check it is running
-
-```bash
-sudo systemctl status arcade-kiosk.service
-```
-
-You should see `Active: active (running)`.
-
-### Step 5 — Reboot and confirm
-
-```bash
-sudo reboot
-```
-
-After the Pi restarts (30 seconds), the kiosk should launch automatically
-without you doing anything.
+Restart EmulationStation after adding games. With the current panel, test that
+`HOLD 5 + SELECT/START` returns from an emulator game to EmulationStation. After
+the utility button is added, test `utility + SELECT/START` instead.
 
 ---
 
-## Part 12 — Prevent the Screen from Going to Sleep
+## Part 12 - Display, Audio, and Screen Blanking
 
-Raspberry Pi OS will blank the screen after a few minutes of inactivity.
-For a kiosk this is annoying — fix it once:
+Test these before mounting the Pi inside the cabinet:
 
-Open the terminal and run:
+- the kiosk fills the 1920x1080 display
+- touch reaches all four corners and the center
+- sound comes from the intended HDMI output
+- the image is not rotated or cut off
 
-```bash
-sudo nano /etc/lightdm/lightdm.conf
-```
+RetroPie image settings are available from **RetroPie > raspi-config**. Use its
+display options to disable screen blanking. Use RetroPie audio settings to
+select HDMI when sound uses the wrong output.
 
-Find the line that says `[Seat:*]` and add this line directly after it:
-
-```
-xserver-command=X -s 0 -dpms
-```
-
-Press `Ctrl+X`, then `Y`, then `Enter` to save.
-
-Reboot for it to take effect:
-
-```bash
-sudo reboot
-```
+Do not configure a Raspberry Pi desktop, labwc autostart, or
+`pi/install_kiosk.sh` for this setup. EmulationStation owns boot and the Ports
+entry owns kiosk launch.
 
 ---
 
-## Part 13 — Viewing Logs (When Something Goes Wrong)
+## Part 13 - Safe Shutdown
 
-If the kiosk does not start after reboot, check the logs:
+After the optional Cashout button is installed, hold **CASHOUT + BACK** together
+for three seconds from Arcade Kiosk. The app
+requests an orderly Linux shutdown using the restricted permission installed
+in Part 7.
 
-```bash
-journalctl -u arcade-kiosk.service -n 50
-```
+Until then, exit to EmulationStation and use **Main Menu > Quit > Shutdown
+System**. Do not substitute another kiosk button for Cashout in the shutdown chord.
 
-This shows the last 50 lines of output from the kiosk service.  Look for
-any line with the word `Error` or `Traceback`.
+1. Release the buttons when the display closes or shutdown begins.
+2. Wait until the Pi's green activity LED finishes flashing and remains off.
+3. Wait another 10 seconds.
+4. Only then turn off the cabinet master power switch.
 
-To follow logs live:
-
-```bash
-journalctl -u arcade-kiosk.service -f
-```
-
-Press `Ctrl+C` to stop following.
-
-### Restart the service without rebooting
-
-```bash
-sudo systemctl restart arcade-kiosk.service
-```
-
-### Stop the service temporarily (to work on the code)
-
-```bash
-sudo systemctl stop arcade-kiosk.service
-```
+From EmulationStation, use **Main Menu > Quit > Shutdown System**. Never cut
+power while RetroPie is running; abrupt power loss can corrupt the one SD card.
 
 ---
 
-## Part 14 — LED Button Backlights (Optional)
+## Part 14 - Final Acceptance Test
 
-If you bought LED arcade buttons, the software already supports them.
-LED control is enabled in `config.py` (`ENABLE_LED_BACKLIGHT = True`).
-
-For the USB encoder setup (the primary build), the LEDs need to be wired
-directly to Raspberry Pi GPIO output pins — the USB encoder only handles the
-button switches, not the LEDs.
-
-A full LED wiring walkthrough is beyond a beginner guide.  The short version:
-
-1. Each LED button has a switch wire and an LED wire — they are separate
-2. Route switch wires to the USB encoder (as you would for non-LED buttons)
-3. Route LED wires to the GPIO output pins listed in `config.LED_GPIO_MAPPINGS`
-4. Wire a 330Ω resistor in series with each LED wire
-5. Connect the LED ground wires to any GND pin on the Pi
-
-The GPIO implementation guide is at [docs/GPIO_IMPLEMENTATION.md](GPIO_IMPLEMENTATION.md).
-
-The software will automatically light up the correct buttons for each game
-state (hold buttons mirror which cards you are holding, etc.) once the GPIO
-is wired.
+- [ ] Power-on reaches EmulationStation without a second SD card.
+- [ ] PORTS contains Arcade Kiosk.
+- [ ] Arcade Kiosk starts full-screen from PORTS.
+- [ ] EXIT returns directly to EmulationStation.
+- [ ] Touch works in all four corners and the center.
+- [ ] HDMI sound works without distortion.
+- [ ] All ten cabinet buttons perform the intended kiosk action.
+- [ ] The joystick moves correctly in both applications.
+- [ ] A poker game can bet, deal, hold, draw, win, and cash out.
+- [ ] At least one legally installed RetroPie game starts.
+- [ ] HOLD 5 + SELECT/START exits an emulator game (current panel).
+- [ ] Utility + SELECT/START exits an emulator game (after button 10 is installed).
+- [ ] CASHOUT + BACK safely shuts down after button 10 is installed.
+- [ ] EmulationStation's Shutdown System command safely shuts down RetroPie.
+- [ ] The screen remains awake during a 30-minute test.
 
 ---
 
 ## Troubleshooting
 
-### Screen is blank / kiosk does not appear
+### PORTS or Arcade Kiosk does not appear
+
+At the command line, verify the launcher:
 
 ```bash
-sudo systemctl status arcade-kiosk.service
-journalctl -u arcade-kiosk.service -n 50
+ls -l "$HOME/RetroPie/roms/ports/Arcade Kiosk.sh"
 ```
 
-Look for an error message.  Common causes:
-- Missing display environment — if the Pi boots to desktop, DISPLAY should be `:0`
-- Wrong path in service file — the service installer tries to detect this automatically
-
-### "No module named pygame" error
+If it is missing, rerun:
 
 ```bash
-cd /home/pi/Arcade-Kiosk
-source .venv/bin/activate
-pip install -r requirements.txt
+cd "$HOME/Arcade-Kiosk"
+bash pi/install_retropie_port.sh
 ```
+
+Restart EmulationStation after the installer finishes.
+
+### Arcade Kiosk opens and immediately returns
+
+Press `F4`, then inspect its log:
+
+```bash
+tail -n 100 "$HOME/.local/state/arcade-kiosk.log"
+```
+
+Run the smoke test from Part 8. Errors mentioning `pygame` or `numpy` normally
+mean the Part 7 installer did not finish. The launcher intentionally returns to
+EmulationStation after one failed start instead of repeatedly flashing a black
+screen. Refresh the complete project from USB as described in Part 8 rather
+than copying individual files one error at a time.
+
+### Python is too old
+
+Check it with `python3 --version`. Use the newest official pre-made RetroPie
+image for the Pi model and flash the card again. Do not replace RetroPie's
+system Python manually.
+
+### USB project drive is not found
+
+```bash
+ls /media
+ls /media/usb*
+```
+
+Try the populated `usb0` through `usb7` directory. Confirm the drive uses a
+Linux-readable format such as FAT32.
 
 ### Buttons do not respond
 
-- Confirm the USB encoder is plugged in
-- Run `python main.py` manually from the terminal and test buttons there first
-- Open a text editor and press the buttons — confirm they type the right keys
-- If nothing types, the encoder is not sending keys; check the encoder configuration
+Run `tools/controller_probe.py` as shown in Part 10. EmulationStation and Arcade
+Kiosk store their mappings separately, so verify both configurations.
 
-### Game crashes when starting
+### An emulator game will not exit
 
-Run the smoke test:
+Confirm that EmulationStation mapped `CASHOUT` as **Hotkey Enable** and
+`MAX BET` as **Start**, then press them together.
 
-```bash
-cd /home/pi/Arcade-Kiosk
-source .venv/bin/activate
-python tests/test_setup.py
-```
+### Safe shutdown reports a permission error
 
-Report any failures.
+Rerun `bash pi/install_retropie_port.sh` as the normal user. Do not run that
+installer itself with `sudo`.
 
-### "Permission denied" when running install script
+### Game is slow or choppy
 
-Add `sudo` before your command:
-
-```bash
-sudo bash pi/install_service.sh pi
-```
-
-### Game is slow / choppy
-
-The Pi auto-detection in `config.py` applies performance settings automatically.
-If it still feels slow:
-
-- Confirm you have a Pi 4 or Pi 5, not a Pi 3 or Zero
-- Make sure the SD card is at least Class 10 / A1 rated
-- Check the Pi is not overheating: `vcgencmd measure_temp`
-  - Over 80°C means you need better cooling (a heatsink or small fan)
+- confirm the image matches the Pi model
+- use a Class 10, A1/A2 microSD card
+- verify the cooling fan works
+- run `vcgencmd measure_temp`; temperatures near 80 C need better cooling
 
 ---
 
-## Quick Reference Card
+## Quick Reference
 
-Cut this out and keep it in the cabinet:
+```text
+Start Arcade Kiosk:
+  EmulationStation -> PORTS -> Arcade Kiosk
 
+Return to RetroPie:
+  Kiosk main menu -> EXIT -> EXIT
+
+Open command line:
+  Press F4 in EmulationStation
+
+Return to EmulationStation:
+  emulationstation
+
+View kiosk log:
+  tail -n 100 "$HOME/.local/state/arcade-kiosk.log"
+
+Reinstall/update the Ports entry:
+  cd "$HOME/Arcade-Kiosk"
+  bash pi/install_retropie_port.sh
+
+Exit an emulator game:
+  Current panel: HOLD 5 + SELECT/START
+  After upgrade: CASHOUT/HOTKEY utility + SELECT/START
+
+Safe shutdown from kiosk:
+  After utility installation: hold CASHOUT + BACK for 3 seconds
+  Before utility installation: exit and use EmulationStation Shutdown System
 ```
-SSH login (from Windows):
-  ssh pi@arcade.local
-  (use your username and password)
 
-Start kiosk:
-  sudo systemctl start arcade-kiosk.service
+## Related Documentation
 
-Stop kiosk:
-  sudo systemctl stop arcade-kiosk.service
-
-Restart kiosk:
-  sudo systemctl restart arcade-kiosk.service
-
-View logs:
-  journalctl -u arcade-kiosk.service -n 50
-
-Manual run for testing:
-  cd /home/pi/Arcade-Kiosk
-  source .venv/bin/activate
-  python main.py
-
-Smoke test:
-  python tests/test_setup.py
-```
-
----
-
-## Related Docs in This Project
-
-| File | What it covers |
+| File | Purpose |
 |---|---|
-| [docs/RASPBERRY_PI_DEPLOYMENT.md](RASPBERRY_PI_DEPLOYMENT.md) | Technical deployment details |
-| [docs/BUY_LIST_GUIDE.md](BUY_LIST_GUIDE.md) | What hardware to buy |
-| [docs/ARCADE_BUTTON_SETUP.md](../ARCADE_BUTTON_SETUP.md) | Button wiring and panel layout |
-| [docs/GPIO_IMPLEMENTATION.md](GPIO_IMPLEMENTATION.md) | Direct GPIO wiring (advanced) |
-| [docs/RETROPIE_INTEGRATION.md](RETROPIE_INTEGRATION.md) | Optional RetroPie setup |
+| [RETROPIE_INTEGRATION.md](RETROPIE_INTEGRATION.md) | Technical integration model |
+| [BUTTON_CONFIGURATION.md](BUTTON_CONFIGURATION.md) | Detailed controller mapping |
+| [BUY_LIST_GUIDE.md](BUY_LIST_GUIDE.md) | Cabinet hardware list |
+| [GPIO_IMPLEMENTATION.md](GPIO_IMPLEMENTATION.md) | Optional advanced GPIO work |

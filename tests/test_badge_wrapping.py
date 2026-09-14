@@ -1,4 +1,9 @@
 """Test badge text wrapping for various hand names"""
+if __name__ != "__main__":
+    import pytest
+
+    pytest.skip("manual badge wrapping demo", allow_module_level=True)
+
 from typing import List
 
 def test_badge_wrapping(hand_name: str, name_char_limit: int) -> List[str]:

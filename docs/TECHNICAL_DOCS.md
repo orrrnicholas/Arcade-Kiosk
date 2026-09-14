@@ -6,7 +6,7 @@ The project follows a modular architecture:
 - `game/`: game rules, state machine, evaluation, stats
 - `display/`: rendering, overlays, tutorial, paytable, animations
 - `audio/`: sound playback and tiered win audio
-- `hardware/`: input abstraction and ticket printer simulation
+- `hardware/`: USB controller input abstraction and optional GPIO LED control
 
 ## Core State Flow
 Primary round flow:
@@ -23,7 +23,6 @@ Primary round flow:
 Persisted files:
 - `tickets/career_stats.json`
 - `tickets/achievements.json`
-- ticket JSON artifacts in `tickets/printed` and `tickets/redeemed`
 
 ## Phase 5 Components
 - `display/advanced_features.py`
